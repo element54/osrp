@@ -68,7 +68,7 @@ checksum MUST be dropped.
   started, as unsigned decimal numbers up to 2⁶⁴−1. The clock MUST NOT run
   backwards while the device runs. A device whose counter is narrower MUST
   extend it.
-- *Pins* are numbered 1–64. The device chooses the numbers and gives each
+- *Pins* are numbered 1–128. The device chooses the numbers and gives each
   pin a label for people (e.g. `GPIO4`, `D22`). On an ESP32 the pin number
   SHOULD be the GPIO number. Pins that are not the chip's own, e.g. the
   outputs of an I/O expander, take numbers that none of the chip's pins
