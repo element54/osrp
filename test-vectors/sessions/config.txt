@@ -14,7 +14,7 @@
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0
 > C2 CFG BEGIN
 < R2 OK
-> C3 CFG IN 70
+> C3 CFG IN 129
 < R3 ERR bad_args
 > C4 CFG IN 4 pull=up debounce=500
 < R4 OK
