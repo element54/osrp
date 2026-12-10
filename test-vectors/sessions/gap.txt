@@ -1,0 +1,66 @@
+# An event lost on the way, and one that arrives corrupt: the host asks
+# for the first missing one with N, and the device sends from there.
+@for device host
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0
+> C2 CAPS
+< R2 CAP io
+< R2 OK
+> C3 PINS
+< R3 PIN 4 GPIO4 in,out,pullup,pulldown
+< R3 PIN 5 GPIO5 in,out,pullup,pulldown
+< R3 PIN 6 GPIO6 in,out,pullup,pulldown
+< R3 PIN 7 GPIO7 in,out,pullup,pulldown
+< R3 PIN 46 GPIO46 in
+< R3 OK
+> C4 CFG BEGIN
+< R4 OK
+> C5 CFG IN 4 pull=up debounce=500
+< R5 OK
+> C6 CFG IN 5 pull=up debounce=500
+< R6 OK
+> C7 CFG OUT 6 init=H safe=L
+< R7 OK
+> C8 CFG OUT 7 init=H safe=L
+< R8 OK
+> C9 CFG WATCHDOG 2000
+< R9 OK
+> C10 CFG END
+< R10 OK cfg=7196
+@out 6 H
+@out 7 H
+> C11 START from=1
+< R11 LEVEL 4 H
+< R11 LEVEL 5 H
+< R11 OK
+@edge 4 L 1500000
+@at 1501000
+< E1 IN 4 L 1500000
+@edge 4 H 1502000
+@at 1503000
+<- E2 IN 4 H 1502000
+@edge 5 L 1504000
+@at 1505000
+< E3 IN 5 L 1504000
+> N2
+< E2 IN 4 H 1502000
+< E3 IN 5 L 1504000
+> A3
+@taken 1 2 3
+@edge 5 H 1600000
+@at 1601000
+<- E4 IN 5 H 1600000
+<! E4 IN 5 H 1600000 *0000
+> N4
+< E4 IN 5 H 1600000
+> A4
+@taken 1 2 3 4

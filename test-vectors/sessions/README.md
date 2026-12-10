@@ -1,0 +1,82 @@
+# OSRP session vectors
+
+Conversations between a host and a device, line by line, that both ends
+of OSRP test against. Each `.txt` file here is one conversation. A device
+test plays the host's lines to the device and checks every line it answers;
+a host test plays the device's lines to the host and checks what the host
+sends and takes in. The specification decides; these files only show it.
+
+## Lines of a file
+
+| Line | Meaning |
+| --- | --- |
+| `# …` | A comment. Empty lines are ignored too. |
+| `> <line>` | The host sends `<line>`. |
+| `< <line>` | The device sends `<line>`. |
+| `>! <line>` | Bytes on the way to the device that a host does not send: given as they are, e.g. a wrong checksum or a line without one. |
+| `<! <line>` | Bytes on the way to the host that a device does not send: given as they are, e.g. a corrupt copy or a boot message. |
+| `<- <line>` | The device sends `<line>`, but it is lost on the way: the host never gets it. |
+| `@<directive> …` | What happens around the lines (below). |
+
+Lines after `>`, `<` and `<-` are written without their checksum; the one
+who sends them adds it. They are compared as read (section 2): kind, number
+and fields, quoted strings unquoted. So `name=` and `name=""` are the same.
+Every line a host or device sends MUST carry a correct checksum.
+
+## Directives
+
+| Directive | Device test | Host test |
+| --- | --- | --- |
+| `@for device` / `@for host` / `@for device host` | Which ends test against the file; first in every file. | |
+| `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist]` | Make the device with this identity; with `persist` it can store its configuration and name. | — |
+| `@pin <id> <label> <caps>` | The device offers this pin, as `PINS` lists it, in this order. | — |
+| `@level <pin> H\|L` | The pin reads this level from now on. Every pin reads `H` unless set. | — |
+| `@at <µs>` | The device clock moves to `<µs>` (never back) and the device does what is due then. | The device clock moves to `<µs>`. |
+| `@edge <pin> H\|L <µs>` | The clock moves to `<µs>` and the pin changes to that level then. | The clock moves to `<µs>`. |
+| `@power-on` | The device powers up at the clock's time. | — |
+| `@restart boot=<hex>` | The device loses power and powers up again with this `boot`; what it stored stays. The clock starts again at 0. | The clock starts again at 0. |
+| `@connect` | A host connects. | The host gets a working connection (again). |
+| `@disconnect` | The host goes away. | The connection breaks. |
+| `@out <pin> H\|L` | The output pin has this level now. | — |
+| `@taken <s> …` | — | The host has taken in exactly these events, by number, in this order, since the file began. |
+| `@end` | — | The host does not continue the session (it ends the connection or starts a new session); the file ends. |
+
+## Playing a file to a device
+
+The test sends each `>` and `>!` line at the clock's time and does what the
+directives say. After each of those, everything the device sends until the
+next one must be exactly the `<` and `<-` lines that follow, in order;
+`T` and `L` lines from the device are left out of the comparison, and so
+are `< T` and `< L` lines in the file. `<!` lines are skipped.
+
+## Playing a file to a host
+
+The test plays the device: it sends each `<` and `<!` line once the lines
+before it are through, adds checksums, and checks the host's lines against
+the `>` lines; `<-` and `>!` lines are skipped. A host has its own ways
+within the specification, so the test allows them:
+
+- **Command numbers.** The host chooses them. A `C<n>` of the file stands
+  for the number the host used for that command, and the file's `R<n>`
+  lines are sent with it. Numbers are matched afresh after each
+  `@connect`.
+- **Acknowledgements.** An `A<s>` of the file means the host has
+  acknowledged at least up to `s` by then; the host's own `A` lines may
+  come at any time.
+- **Commands left to the host.** `PING`, `TIME`, `OUT` and `RELEASE` are
+  the host's to send when it wants: the test answers them whenever they
+  come (`OK <clock>` to `PING` and `TIME`, `OK` to the others) and skips
+  such commands of the file together with their responses. `CAPS` and
+  `PINS` sent again are answered as the file answered them last.
+- **Configuration.** Between `CFG BEGIN` and `CFG END` the host may send
+  the file's lines in any order. The test then answers `CFG END` with the
+  checksum of the lines as the host sent them, and puts that checksum in
+  place of the file's wherever the device reports it later (`cfg=`). A
+  host MAY leave out a configuration the device already has (section 4.3),
+  and MAY send it again.
+- **Ticks.** The test sends a `T` line with the clock now at least every
+  200 ms of real time, besides any `< T` line of the file, so the host
+  never finds the device silent.
+
+A host test also needs the host set up for the configuration the file
+sends; how is the host's own business.

@@ -1,0 +1,90 @@
+# Links (section 4.5): a chaos button (pin 46) latches both relays off
+# until the host releases them; a switch (pin 5) holds relay 6 while on.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 5 pull=up debounce=20000
+< R3 OK
+> C4 CFG IN 46 debounce=20000
+< R4 OK
+> C5 CFG OUT 6 init=H safe=L
+< R5 OK
+> C6 CFG OUT 7 init=H safe=L
+< R6 OK
+> C7 CFG LINK 46 6 when=L set=L
+< R7 OK
+> C8 CFG LINK 46 7 when=L set=L
+< R8 OK
+> C9 CFG LINK 5 6 when=L set=L mode=follow
+< R9 OK
+> C10 CFG WATCHDOG 0
+< R10 OK
+> C11 CFG END
+< R11 OK cfg=483E
+@out 6 H
+@out 7 H
+> C12 START from=1
+< R12 LEVEL 5 H
+< R12 LEVEL 46 H
+< R12 OK
+@edge 46 L 1500000
+@at 1519999
+@at 1520000
+< E1 IN 46 L 1500000
+< E2 LINK 6 held 1520000
+< E3 LINK 7 held 1520000
+@out 6 L
+@out 7 L
+> A3
+# The button let go: a latch stays held.
+@edge 46 H 1600000
+@at 1620000
+< E4 IN 46 H 1600000
+@out 6 L
+> A4
+# Asked for while held: only remembered.
+> C13 OUT 6=H 7=H
+< R13 OK
+@out 6 L
+@out 7 L
+> C14 IO
+< R14 LEVEL 5 H
+< R14 LEVEL 6 L
+< R14 LEVEL 7 L
+< R14 LEVEL 46 H
+< R14 OK
+# Released in the order named, after the response.
+> C15 RELEASE 7 6
+< R15 OK
+< E5 LINK 7 released 1620000
+< E6 LINK 6 released 1620000
+@out 6 H
+@out 7 H
+> A6
+# Not held: nothing happens.
+> C16 RELEASE 6
+< R16 OK
+# The switch holds relay 6 while it is on.
+@edge 5 L 1700000
+@at 1720000
+< E7 IN 5 L 1700000
+< E8 LINK 6 held 1720000
+@out 6 L
+> A8
+@edge 5 H 1800000
+@at 1820000
+< E9 IN 5 H 1800000
+< E10 LINK 6 released 1820000
+@out 6 H
+> A10

@@ -1,0 +1,58 @@
+# START (section 4.4): events before it wait, it acknowledges those before
+# its number, says what was lost, and is clamped to the next event; HELLO
+# ends the session; acknowledgements beyond the last event and N for
+# acknowledged events change nothing.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 debounce=0
+< R3 OK
+> C4 CFG END
+< R4 OK cfg=06C2
+@edge 4 L 1100000
+@edge 4 H 1200000
+@edge 4 L 1300000
+@edge 4 H 1400000
+> C5 HELLO 1
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=06C2 last=4
+> C6 START from=3
+< R6 LEVEL 4 H
+< R6 OK
+< E3 IN 4 L 1300000
+< E4 IN 4 H 1400000
+> A4
+> C7 HELLO 1
+< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=06C2 last=4
+@edge 4 L 1500000
+> C8 START from=2
+< R8 LEVEL 4 L
+< R8 OK lost=3
+< E5 IN 4 L 1500000
+> A5
+> C9 HELLO 1
+< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=06C2 last=5
+> C10 START from=9
+< R10 LEVEL 4 L
+< R10 OK
+@edge 4 H 1600000
+< E6 IN 4 H 1600000
+> A9
+@edge 4 L 1700000
+< E7 IN 4 L 1700000
+> N6
+# A9 acknowledged up to E6 only: E7 comes again after a second.
+@at 2699999
+@at 2700000
+< E7 IN 4 L 1700000
+> A7
