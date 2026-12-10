@@ -70,7 +70,9 @@ checksum MUST be dropped.
   extend it.
 - *Pins* are numbered 1–64. The device chooses the numbers and gives each
   pin a label for people (e.g. `GPIO4`, `D22`). On an ESP32 the pin number
-  SHOULD be the GPIO number.
+  SHOULD be the GPIO number. Pins that are not the chip's own, e.g. the
+  outputs of an I/O expander, take numbers that none of the chip's pins
+  has.
 - *Levels* are `H` and `L`, the electrical level. Which level means "active"
   is the host's configuration.
 
