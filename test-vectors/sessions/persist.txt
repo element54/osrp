@@ -1,0 +1,71 @@
+# A device that stores its configuration and name (capability persist):
+# after a restart it uses them, its outputs safe until the first OUT.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 persist
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0
+> C2 CAPS
+< R2 CAP io
+< R2 CAP persist
+< R2 OK
+> C3 PINS
+< R3 PIN 4 GPIO4 in,out,pullup,pulldown
+< R3 PIN 5 GPIO5 in,out,pullup,pulldown
+< R3 PIN 6 GPIO6 in,out,pullup,pulldown
+< R3 PIN 7 GPIO7 in,out,pullup,pulldown
+< R3 PIN 46 GPIO46 in
+< R3 OK
+> C4 CFG BEGIN
+< R4 OK
+> C5 CFG IN 4 pull=up debounce=500
+< R5 OK
+> C6 CFG IN 5 pull=up debounce=500
+< R6 OK
+> C7 CFG OUT 6 init=H safe=L
+< R7 OK
+> C8 CFG OUT 7 init=H safe=L
+< R8 OK
+> C9 CFG WATCHDOG 2000
+< R9 OK
+> C10 CFG END save=1
+< R10 OK cfg=7196
+> C11 NAME "Basement Track"
+< R11 OK
+> C12 HELLO 1
+< R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=5D21A7F0 cfg=7196 last=0
+@disconnect
+@restart boot=11223344
+@out 6 L
+@out 7 L
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=11223344 cfg=7196 last=0
+> C2 START from=1
+< R2 LEVEL 4 H
+< R2 LEVEL 5 H
+< R2 OK
+# Already safe: the watchdog does not report it again.
+@at 4000000
+> C3 OUT 6=H
+< R3 OK
+@out 6 H
+@out 7 H
+> C4 CFG CLEAR
+< R4 OK
+> C5 HELLO 1
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=11223344 cfg=0 last=0
+@disconnect
+@restart boot=55667788
+@at 1000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=55667788 cfg=0 last=0

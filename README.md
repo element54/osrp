@@ -81,7 +81,14 @@ versions only add.
 
 **Repetition.** Commands set states rather than toggle them, so repeating one
 is harmless. A host that gets no final response within 1 s MAY send the same
-command again with the same number; the device then answers again.
+command again with the same number. The device keeps the response to the
+last command of the connection: a command with the same number as that one
+is answered with the same lines again and not carried out a second time
+(`HELLO` excepted, which is always carried out). A new connection starts
+with no last command.
+
+**Order.** The response to a command comes before any event the command
+causes (e.g. the `LINK released` events of `RELEASE`).
 
 **Error codes:** `auth_required`, `auth_failed`, `bad_args`,
 `unknown_command`, `unsupported` (capability missing), `no_such_pin`,
@@ -123,7 +130,8 @@ reaches the internet.
 
 The host opens every session with `HELLO` and the highest major version it
 speaks. The device MUST NOT send events before `START`; it MAY send `T` and
-`L` lines at any time.
+`L` lines at any time. `HELLO` ends any session under way on the
+connection: no events until the next `START`.
 
 ```
 C1 HELLO 1
@@ -137,7 +145,7 @@ R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D
 | `uid` | A fixed id of this device (e.g. from the chip), hex. |
 | `name` | A name people gave it (capability `persist`), else empty. |
 | `boot` | A random id of this start of the device, hex. A changed `boot` means the device restarted: its clock and buffer are new. |
-| `cfg` | The checksum of the configuration in force (section 4.3), `0` for none. |
+| `cfg` | The checksum of the configuration in force (section 4.3), four upper-case hex digits, `0` for none. |
 | `last` | The last event sequence number given. |
 | `auth` | The authentication methods the device offers, e.g. `hmac` (section 7); missing for none. |
 
@@ -163,7 +171,18 @@ itself (USB, radio, flash) are not listed.
 
 The configuration is taken as a whole: between `CFG BEGIN` and `CFG END` the
 device collects it; `END` checks it and puts it in force. If anything is
-wrong, the configuration before stays in force.
+wrong, the configuration before stays in force:
+
+- Each configuration line is answered at once, `OK` or `ERR` with what is
+  wrong with that line alone (`bad_args`, `no_such_pin`, `pin_cannot`).
+  A refused line spoils the collection: `CFG END` then answers `ERR` with
+  the code of the first refused line.
+- `CFG END` checks the lines together: a pin used twice is `pin_in_use`, a
+  link to a pin not configured as input or output is `not_configured`.
+- `CFG END` without `CFG BEGIN`, and a configuration line outside one, is
+  `not_configured`. A `CFG BEGIN` while collecting starts afresh. After
+  `CFG END`, whatever it answers, nothing is being collected.
+- A later `CFG WATCHDOG` replaces an earlier one.
 
 ```
 C4 CFG BEGIN
@@ -210,22 +229,47 @@ A2
 ```
 
 - `START from=<s>`: start sending events, the first being number `s`. The
-  data lines give the level of every configured input now. A new session
+  data lines give the level of every configured input now, by ascending pin
+  number; the final `OK` follows, then the events from `s` on. A new session
   starts at `last + 1` from `HELLO`; a session that continues after a break
-  (same `boot`) starts after the last acknowledged event. If `s` is older
-  than the buffer, the response says `lost=<count>` and the events start at
-  the oldest buffered one.
-- `IN <pin> <level> <time>`: a configured input changed to `level`.
-- `LOST <count> <time>`: the buffer overflowed; `count` events were dropped.
+  (same `boot`) starts after the last event the host took in. `START`
+  acknowledges every event before `s`; an `s` beyond `last + 1` counts as
+  `last + 1`. If `s` is older than the buffer, the response says
+  `lost=<count>` and the events start at the oldest buffered one.
+  Acknowledged events leave the buffer.
+- `IN <pin> <level> <time>`: a configured input changed to `level`. A
+  change begins at its first edge; an edge that comes less than `debounce`
+  µs after the one before belongs to the same change, even if the level
+  went back in between. The change is reported once the input has stayed
+  at the new level for `debounce` µs (that long counts) and carries the time
+  of its first edge. An input back at its reported level before that is
+  not reported.
+- `LINK <output> held|released <time>`: see section 4.5. An input's `IN`
+  event comes before the `LINK` events it causes, these in the order of
+  the links in the configuration.
+- `LOST <count> <time>`: the buffer overflowed; `count` events were
+  dropped. The device enters it once the buffer has room again; `time` is
+  then.
 - `SAFE <time>`: the watchdog switched the outputs to the safe state
   (section 4.6), e.g. cut the track power. Buffered like every event, so a
   host that continues the session after a break learns when it happened.
 
 The host acknowledges at least every 250 ms while events arrive. If no event
 is acknowledged for 1 s while some are unacknowledged, the device sends
-again from the first unacknowledged. The host drops numbers it already has
-and asks with `N<s>` when it sees a gap or a corrupt line. The ring buffer
-MUST hold at least 256 events.
+again from the first unacknowledged; the second counts from the latest of
+`START`, the last acknowledgement that acknowledged something new, and the
+first sending of an event while all before it were acknowledged, and a
+whole second counts. An `A<s>` beyond the last event given acknowledges up
+to that one; an `N<s>` for an event already acknowledged is ignored. The
+ring buffer MUST hold at least 256 events.
+
+The host takes in every event exactly once and in order of its number: it
+drops numbers it already has, takes no event while an earlier one is
+missing, and asks with `N<s>` for the first missing one when it sees a gap
+or a line with a wrong checksum. It acknowledges events it does not know
+and otherwise ignores them. A host that finds a changed `boot` after a
+break MUST NOT continue the session: it starts a new one or ends the
+connection.
 
 ### 4.5 Outputs
 
@@ -239,8 +283,8 @@ R12 OK
 ```
 
 `OUT` sets one or more configured outputs at once. `IO` gives the level of
-every configured pin. Blinking (e.g. a yellow start light) is the host's
-doing.
+every configured pin, by ascending pin number. Blinking (e.g. a yellow start
+light) is the host's doing.
 
 **Links.** A link switches an output in the device itself, within
 microseconds and even while the host is busy or gone, e.g. a chaos button
@@ -258,6 +302,11 @@ on release the output takes the level last asked for by `OUT` (else its
 power on again by mistake. The device reports both as events:
 `LINK <output> held <time>` and `LINK <output> released <time>`, besides the
 input's own `IN` event. `IO` gives the level the output has, held or not.
+The time of a `LINK` event is when the output was switched: for `held`
+when the input's change was reported, for `released` when the input left
+`when` (`mode=follow`) or the `RELEASE` came. `RELEASE` of several outputs
+gives their events in the order named; an output not held is left as it is,
+without an event.
 Links count in the configuration checksum like every other line.
 
 ### 4.6 Tick, clock and safe state
@@ -272,13 +321,25 @@ Links count in the configuration checksum like every other line.
   chooses the watchdog time (`CFG WATCHDOG`) and SHOULD treat a break
   shorter than it as harmless: the outputs never changed. After a new
   session, or a session continued after a break, the host sets the outputs
-  again; the first `OUT` ends the safe state.
+  again; the first `OUT` ends the safe state, for every output (those it
+  does not name take the level last asked for, else their `init`). The
+  watchdog runs only while outputs are configured; the time without a line
+  counts from the last valid line, or from power-up, and reaching the
+  watchdog time exactly counts. The time of `SAFE` is when the outputs
+  were switched. A device that powers up with a stored configuration
+  starts in the safe state.
 - `TIME` answers `OK <time>`.
 
 ### 4.7 Bye
 
 `BYE`: the device switches to the safe state, keeps its buffer and
 configuration and waits for the next session.
+
+### 4.8 Conformance
+
+The [session vectors](test-vectors/sessions/) are conversations between a
+host and a device, line by line, that both ends test against. Where this
+specification and a vector disagree, the vector is wrong.
 
 ## 5. Digital tracks (capabilities `cars`, `halt`, `lights`)
 
