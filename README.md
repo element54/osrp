@@ -69,9 +69,12 @@ read the same).
 CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF, no reflection,
 no final XOR; the check value of `123456789` is `29B1`) over every byte
 before that space. Hosts and devices MUST send it. A device MUST accept a
-line without a checksum too (so people can type commands); a host MUST drop
-a line from the device without one, since a line cut short could still
-read well. A line with a wrong checksum, also one in lower case or of
+line without a checksum too (so people can type commands), until the host
+has sent a line with a right checksum on the connection: from then on it
+drops lines without one there, `HELLO` excepted, which begins the
+connection afresh (section 4.1). A host MUST drop a line from the device
+without a checksum. So a line cut short never reads as a shorter
+command. A line with a wrong checksum, also one in lower case or of
 another length, MUST be dropped.
 
 **Values.**
@@ -212,15 +215,18 @@ characteristics:
 | From the device (notify) | `c8fb700f-9b9b-4979-a065-a26059653a9d` |
 
 - **Advertising.** The device MUST advertise the service UUID in its
-  advertising data, so that hosts can scan for it. Its scan response MUST
-  hold its `uid` as manufacturer specific data (AD type `0xFF`): the
-  company identifier `0xFFFF` (no company is assigned to OSRP), a byte
-  `0x01` for this layout, then the bytes of the `uid` (its hex digits read
-  as bytes, e.g. `FF FF 01 7C 1F 0A 93 D2 E4`). Hosts read it only from
-  devices that advertise the service UUID. The advertised name (section 3)
-  follows it, cut at a UTF-8 character boundary so that the scan response
-  fits in its 31 bytes (as Shortened Local Name if cut, else as Complete
-  Local Name).
+  advertising data (as a list of 128-bit service UUIDs), so that hosts can
+  scan for it. Its scan response MUST begin with service data for that
+  UUID (AD type `0x21`): the UUID, a byte `0x01` for this layout, then the
+  bytes of the `uid` (its hex digits read as bytes), e.g. for
+  `7C1F0A93D2E4` the AD bytes `18 21`, the UUID in little-endian order,
+  `01 7C 1F 0A 93 D2 E4`. The advertised name (section 3) follows it if
+  room is left, cut at a UTF-8 character boundary so that the scan
+  response fits in its 31 bytes (as Shortened Local Name if cut, else as
+  Complete Local Name). A 128-bit UUID costs 16 of the 31 bytes, so
+  little of the name fits; hosts show the name from `INFO` once
+  connected. Service data needs no identifier of a company, which OSRP
+  does not have.
 - **Byte stream.** Both characteristics carry a byte stream of lines. Each
   write and each notification carries at most the negotiated ATT_MTU minus
   3 bytes. Where a piece ends means nothing: a line may span several pieces
@@ -228,12 +234,15 @@ characteristics:
   splits them at `\n`.
 - **Encryption.** Both characteristics require an encrypted link, so the
   host pairs with the device once and bonds. A host SHOULD subscribe to
-  notifications right after connecting, which starts pairing or encryption.
+  notifications right after connecting, which starts pairing or
+  encryption; the device SHOULD ask for security as soon as a link is
+  made.
 - **When a connection begins.** A Bluetooth LE link counts as an OSRP
   connection (section 3) once the host has subscribed to notifications on
   an encrypted link; like every connection, it becomes active only with
   `HELLO`. The device drops what is written before that. It SHOULD
-  disconnect a link that has not subscribed within 30 s.
+  disconnect a link that has not subscribed on an encrypted link within
+  5 s, or within 30 s while the pairing window is open.
 - **More than one link.** A device SHOULD take a second link while one is
   connected, so that a host can ask `INFO` while another holds the device.
   Outside the pairing window it disconnects a link from a central it has
@@ -960,20 +969,24 @@ one.
 ```
 C29 AUTH hmac
 R29 OK nonce=4E8D20B7A1C35F6902EB7D4C18A6F3E5
-C30 UPDATE BEGIN size=148512 sha256=3f9a… version=0.2.0 proof=…
+C30 UPDATE BEGIN size=1440 sha256=3f9a… version=0.2.0 proof=…
 R30 OK chunk=144
 C31 UPDATE DATA 0 <Base64 of 144 bytes>
 R31 OK
 …
-C900 UPDATE END
-R900 OK
-C901 UPDATE APPLY
-R901 OK
+C40 UPDATE DATA 1296 <Base64 of 144 bytes>
+R40 OK
+C41 UPDATE END
+R41 OK
+C42 UPDATE APPLY
+R42 OK
 ```
 
-- `BEGIN` binds the update to the image's SHA-256 by its proof, before any
-  data is written: only an image with that SHA-256 can be applied. A
-  `size` over the `max` of `CAP update` is `too_long`. It answers the size
+- `BEGIN size=<bytes> sha256=<hex> [version=<v>] proof=<proof>` binds the
+  update to the image's SHA-256 by its proof, before any data is written:
+  only an image with that SHA-256 can be applied. `version` is the image's
+  firmware version, for people. A `size` over the `max` of `CAP update` is
+  `too_long`; a refused `BEGIN` leaves an update under way as it was. It answers the size
   of a block, `chunk`, small enough that every `DATA` line fits in 255
   bytes. A `BEGIN` while an update is under way starts
   afresh; `HELLO` and the end of the connection drop an update under way.
@@ -982,11 +995,15 @@ R901 OK
   up to `size` (else `bad_args`). Blocks may come in any order and again;
   the host MAY send up to 8 before waiting for their responses.
 - `END` checks that every byte came and the SHA-256, and answers
-  `ERR update_failed` if not; the old image stays.
-- `APPLY`, once `END` answered `OK`, answers `OK`, then the device enters
-  the safe state and restarts with the new firmware, which has a new
-  `boot` and reports its new `fw` in `HELLO`. It needs no proof of its own,
-  since only the image that `BEGIN` proved can be applied.
+  `ERR update_failed` if not; the update then ends and the old image
+  stays. After `END` answered `OK` the image is sealed: `DATA` is
+  `not_configured`.
+- `APPLY`, once `END` answered `OK`, checks the SHA-256 of the image as
+  written once more (`ERR update_failed` if it differs, the update ends),
+  answers `OK`, then the device enters the safe state and restarts with
+  the new firmware, which has a new `boot` and reports its new `fw` in
+  `HELLO`. It needs no proof of its own, since only the image that `BEGIN`
+  proved can be applied.
 - `DATA`, `END` and `APPLY` without an update under way, and `APPLY`
   before `END` answered `OK`, are `not_configured`.
 
