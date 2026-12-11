@@ -118,10 +118,10 @@ with the same lines, or, for a command that changes nothing (`INFO`,
 `CAPS`, `PINS`, `IO`, `SETTINGS`, `PING`, `TIME`), with lines made afresh.
 Until the device has sent the final line of a command, the same number
 again is dropped. `HELLO` is always carried out and leaves no last
-command (section 4.1), and a new connection starts with none. A command sent again
-with a new number is carried out again, which is harmless for commands
-that set a state (`OUT`, `CFG IN`) but not for others (`CFG BEGIN`,
-`RESTART`).
+command (section 4.1), and a new connection starts with none. A command
+sent again with a new number is carried out again, which is harmless for
+commands that set a state (`OUT`, `CFG IN`) but not for others
+(`CFG BEGIN`, `RESTART`).
 
 **Order.** The response to a command comes before any event the command
 causes (e.g. the `LINK released` events of `RELEASE`).
@@ -381,7 +381,8 @@ by `\n`:
 
 - `IN` lines by ascending pin, then `OUT` lines by ascending pin, then
   `LINK` lines in the order sent, then `SENSOR` lines (section 5) by
-  ascending sensor, then the `WATCHDOG` line in force.
+  ascending sensor, then the `WATCHDOG` line in force unless its time is
+  the default.
 - Each line has its arguments, then only the fields whose value is not the
   default, in the order of the definitions above. Numbers are decimal
   without leading zeros.
@@ -428,8 +429,8 @@ A2
   configuration that comes into force.
 - `LOST <count> <time>`: `count` events were dropped because the buffer
   was full (below); `time` is when the device buffered this event.
-- `SAFE <time>`: the watchdog switched the outputs to the safe state
-  (section 4.6), e.g. cut the track power. Buffered like every event, so a
+- `SAFE <time>`: the watchdog put the device in the safe state (section
+  4.6), e.g. cut the track power. Buffered like every event, so a
   host that continues the session after a break learns when it happened.
 - `SETTING <key> <time>`: the setting `key` changed at the device other
   than by `SET END` (section 4.8).
@@ -522,15 +523,15 @@ configuration line.
   connection counts as broken.
 - The host sends a line at least every second (`C<n> PING` if nothing else,
   whose response is `OK <time>`; while it waits for a response, the
-  command again with its number, section 2). After the watchdog time without a valid line
-  from the host on the active connection (lines on others do not count,
-  section 3), the device enters the safe state, reports it with the
-  event `SAFE` and keeps buffering events. The host chooses the watchdog
-  time (`CFG WATCHDOG`) and SHOULD treat a break shorter than it as
-  harmless: the outputs never changed. The watchdog runs while outputs are
-  configured or the device has the capability `halt`; the time without a
-  line counts from the last valid line, or from power-up, and reaching the
-  watchdog time exactly counts. The time of `SAFE` is when the device
+  command again with its number, section 2). After the watchdog time
+  without a valid line from the host on the active connection (lines on
+  others do not count, section 3), the device enters the safe state,
+  reports it with the event `SAFE` and keeps buffering events. The host
+  chooses the watchdog time (`CFG WATCHDOG`) and SHOULD treat a break
+  shorter than it as harmless: the outputs never changed. The watchdog
+  runs while outputs are configured or the device has the capability
+  `halt`; the time without a line counts from the last valid line, or from
+  power-up, and reaching the watchdog time exactly counts. The time of `SAFE` is when the device
   entered the safe state. A device already in the safe state does not
   enter it again and reports no `SAFE`.
 - **Safe state.** Every configured output is at its `safe` level, but one
@@ -539,10 +540,10 @@ configuration line.
   start lights off, as `LIGHTS stop` does. The device enters the safe state
   when the watchdog strikes, when another host takes over (section 3), on
   `BYE` and `RESTART`, and at power-up if it has a stored configuration or
-  the capability `halt`. Only the host ends
-  it: its first `OUT` for the outputs, for all at once (those it does not
-  name take the level last asked for, else their `init`), and its first
-  `DRIVE` for the cars. Until then nothing else takes an output from its
+  the capability `halt`. Only the host ends it: its first `OUT` for the
+  outputs, for all at once (those it does not name take the level last
+  asked for, else their `init`, section 4.5), and its first `DRIVE` for
+  the cars. Until then nothing else takes an output from its
   `safe` level: an output that a link or `RELEASE` releases goes to `safe`,
   and a configuration that comes into force sets its outputs to `safe`,
   not `init`. After a new session, or a session continued after a break,
@@ -626,9 +627,8 @@ A device has at most 64 settings. Each `SETTING` line MUST fit in 255
 bytes (section 2) with the longest value the setting can have, as
 `R65535 SETTING …` with its checksum; a device leaves out `help` or
 shortens its texts until it does, and MUST NOT offer a setting that still
-does not fit. A host shows a
-setting of a type it does not know with its value as text and does not
-offer to change it.
+does not fit. A host shows a setting of a type it does not know with its
+value as text and does not offer to change it.
 
 **Language.** Keys and choices are for programs, the texts for people. A
 host MAY show texts of its own, e.g. translations, for keys and choices it
@@ -666,8 +666,8 @@ is wrong, nothing changes:
   the response is sent; one that ends the host's own connection (e.g. the
   radio it uses switched off) takes effect after the response.
 
-**Restart.** `RESTART` answers `OK`, then the device switches to the safe
-state and restarts as after power-up: a new `boot`, a new clock and an
+**Restart.** `RESTART` answers `OK`, then the device enters the safe state
+and restarts as after power-up: a new `boot`, a new clock and an
 empty buffer. It needs no proof, since a host can cut the power
 with `BYE` anyway. A host SHOULD NOT send it while a race runs and SHOULD
 tell people when settings wait for a restart. After `RESTART` the host
