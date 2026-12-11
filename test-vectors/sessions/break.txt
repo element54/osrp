@@ -11,7 +11,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
 > C2 CAPS
 < R2 CAP io
 < R2 OK
@@ -58,7 +58,7 @@
 @at 4000000
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=4
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=4 conn=2
 > C2 START from=2
 < R2 LEVEL 4 L
 < R2 LEVEL 5 H

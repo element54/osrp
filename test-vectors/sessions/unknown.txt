@@ -14,7 +14,7 @@
 > C1 HELLO 1
 <! ESP-ROM:esp32c3-api1-20210207
 < L info "starting"
-< R1 OK proto=1.7 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 colour=blue
+< R1 OK proto=1.7 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 colour=blue
 > C2 CAPS
 < R2 CAP io
 < R2 CAP sparkle level=3

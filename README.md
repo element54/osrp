@@ -97,8 +97,8 @@ is harmless. A host that gets no final response within 1 s MAY send the same
 command again with the same number. The device keeps the response to the
 last command of the connection: a command with the same number as that one
 is answered with the same lines again and not carried out a second time
-(`HELLO` excepted, which is always carried out). A new connection starts
-with no last command.
+(`HELLO` excepted, which is always carried out). A new connection, and
+`HELLO`, start with no last command (section 4.1).
 
 **Order.** The response to a command comes before any event the command
 causes (e.g. the `LINK released` events of `RELEASE`).
@@ -114,22 +114,33 @@ major version the device does not speak), `no_such_pin`,
 
 | Transport | Details |
 | --- | --- |
-| **Serial** (USB CDC-ACM or UART) | UART at 115200 baud, 8N1, unless configured otherwise; USB CDC ignores the baud rate. OSRP has no USB vendor or product id of its own: the host opens the port it is told to and recognises the device by `HELLO`. The host SHOULD keep DTR and RTS deasserted, since many development boards restart when they change. Lines that are not OSRP (boot messages) are dropped by their format or checksum. |
-| **TCP** | Port 7350. One connection at a time: a new connection replaces the old one, so a host that restarted can connect at once. Devices announce themselves by mDNS (section 3.1). |
+| **Serial** (USB CDC-ACM or UART) | UART at 115200 baud, 8N1, unless configured otherwise; USB CDC ignores the baud rate. OSRP has no USB vendor or product id of its own: the host opens the port it is told to and recognises the device by `INFO` or `HELLO`. The host SHOULD keep DTR and RTS deasserted, since many development boards restart when they change. Lines that are not OSRP (boot messages) are dropped by their format or checksum. |
+| **TCP** | Port 7350. The device takes a new connection while it has others, at least two at once; without room for another it closes the oldest one that is not active (below). Devices announce themselves by mDNS (section 3.1). |
 | **Bluetooth LE** | A service with two characteristics that carry a byte stream, on an encrypted link with a bonded host (section 3.2). |
 
-A device serves one host at a time, whatever the transport. The newest
-connection takes over and ends the one before: a TCP connection when it is
-accepted, a Bluetooth LE connection when it begins (section 3.2), and on a
-serial link the first `HELLO`. While no host is connected, any valid line
-on a serial link takes the device. So a host that restarted, or another
-host, can take over at once without waiting for the old connection to time
-out.
+A device serves one host at a time, whatever the transport: the host on
+the *active* connection. A connection becomes active with a valid `HELLO`
+(section 4.1). A valid `HELLO` on another connection while one is active
+*takes over*: the device ends the connection before (it closes a TCP
+connection and disconnects a Bluetooth LE link; a serial link stays open
+but is no longer active) and enters the safe state (section 4.6) until the
+new host's first `OUT`. A connection is no longer active either after
+`BYE` or when it breaks. On a connection that is not active, the device
+answers only `HELLO` and `INFO` and drops every other line unanswered; it
+sends ticks, log lines and events only on the active connection. So a host
+that restarted, or another host, can take over at once without waiting for
+the old connection to time out.
+
+A host that only looks for devices, or checks which device it reached,
+asks `INFO`, which disturbs no race. A host MUST NOT take over a device
+that `INFO` reports as held (`held=1`) unless a person asks it to, or it
+held the device itself until a break and continues where it was (section
+4.4); so two hosts never pass a device back and forth on their own.
 
 A device MAY switch off its other transports while a session runs (e.g.
 its radios while a host is connected over USB) and switch them on again
 after the session ends, at once or after a while (e.g. so that the same
-host can come back). The newest connection then takes over among the
+host can come back). Another host can then take over only on the
 transports still open: a host MUST expect that a device another host
 holds cannot be reached on every transport.
 
@@ -151,8 +162,8 @@ it on the local network without an address typed in:
   `osrp-<uid>.local` (uid in lower case).
 - TXT record, with the same values as `HELLO`: `proto` (e.g. `1.0`), `uid`,
   `board`, `fw`, and `name` if set. Keys that a host does not know are
-  ignored; a host MUST NOT rely on the TXT record alone, but checks `HELLO`
-  after connecting.
+  ignored; a host MUST NOT rely on the TXT record alone, but checks `INFO`
+  or `HELLO` after connecting.
 - The device updates the record when its name or firmware changes.
 
 A host SHOULD browse for `_osrp._tcp` to offer the devices found, and
@@ -172,9 +183,15 @@ characteristics:
 | From the device (notify) | `c8fb700f-9b9b-4979-a065-a26059653a9d` |
 
 - **Advertising.** The device MUST advertise the service UUID in its
-  advertising data, so that hosts can scan for it. The advertised name
-  (section 3) goes in the scan response, cut to 29 bytes at a UTF-8
-  character boundary.
+  advertising data, so that hosts can scan for it. Its scan response MUST
+  hold its `uid` as manufacturer specific data (AD type `0xFF`): the
+  company identifier `0xFFFF` (no company is assigned to OSRP), a byte
+  `0x01` for this layout, then the bytes of the `uid` (its hex digits read
+  as bytes, e.g. `FF FF 01 7C 1F 0A 93 D2 E4`). Hosts read it only from
+  devices that advertise the service UUID. The advertised name (section 3)
+  follows it, cut at a UTF-8 character boundary so that the scan response
+  fits in its 31 bytes (as Shortened Local Name if cut, else as Complete
+  Local Name).
 - **Byte stream.** Both characteristics carry a byte stream of lines. Each
   write and each notification carries at most the negotiated ATT_MTU minus
   3 bytes. Where a piece ends means nothing: a line may span several pieces
@@ -183,12 +200,16 @@ characteristics:
 - **Encryption.** Both characteristics require an encrypted link, so the
   host pairs with the device once and bonds. A host SHOULD subscribe to
   notifications right after connecting, which starts pairing or encryption.
-- **When a connection begins.** A Bluetooth LE connection counts as an
-  OSRP connection (for taking over, section 3, and for repetition, section
-  2) once the host has subscribed to notifications on an encrypted link.
-  The device drops what is written before that. It SHOULD disconnect a link
-  that has not subscribed within 30 s, so that a stranger cannot keep the
-  device's only link busy.
+- **When a connection begins.** A Bluetooth LE link counts as an OSRP
+  connection (section 3) once the host has subscribed to notifications on
+  an encrypted link; like every connection, it becomes active only with
+  `HELLO`. The device drops what is written before that. It SHOULD
+  disconnect a link that has not subscribed within 30 s.
+- **More than one link.** A device SHOULD take a second link while one is
+  connected, so that a host can ask `INFO` while another holds the device.
+  Outside the pairing window it disconnects a link from a central it has
+  no bond with as soon as it finds that out (e.g. when pairing is refused),
+  so that a stranger cannot keep its links busy.
 - **Pairing.** The device takes a new bond only while it has none, or
   within a pairing window of at most 2 minutes opened by an action at the
   device itself (e.g. a short press on a button). Bonds are cleared only at
@@ -196,7 +217,8 @@ characteristics:
   host whose bond the device has cleared has to remove its own bond too
   before it can pair again.
 - **Finding a device.** Hosts find devices by scanning for the service
-  UUID and recognise them by the `uid` in `HELLO`. A device does not report
+  UUID, tell them apart by the `uid` in the scan response, and check it
+  with `INFO` or `HELLO` once connected. A device does not report
   in `CAPS`, in its mDNS record or in `HELLO` that it speaks Bluetooth LE,
   nor its Bluetooth address, which may change with Bluetooth privacy.
 
@@ -205,25 +227,46 @@ characteristics:
 ### 4.1 Hello
 
 The host opens every session with `HELLO` and the highest major version it
-speaks. The device MUST NOT send events before `START`; it MAY send `T` and
-`L` lines at any time. `HELLO` ends any session under way on the
-connection: no events until the next `START`.
+speaks. A valid `HELLO`, one the device answers `OK`, makes its connection
+the active one (section 3) and begins it afresh, on every transport: it
+ends any session under way (no events until the next `START`) and drops
+the last command kept for repetition (section 2), what `CFG` and `SET`
+collect (sections 4.3 and 4.8) and the authentication (section 7.1). On a
+serial link, where the device cannot tell one host program from the next,
+this is the only beginning a connection has. The device MUST NOT send
+events before `START`; it MAY send `T` and `L` lines at any time on the
+active connection.
 
 ```
 C1 HELLO 1
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 auth=hmac
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 conn=1 auth=hmac
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `proto` | The device's protocol version, `major.minor`. A device that does not speak the host's major answers `ERR unsupported`. |
+| `proto` | The device's protocol version, `major.minor`. A device that does not speak the host's major answers `ERR unsupported proto=<its version>`. |
 | `fw`, `board` | Firmware version and board, for people. |
-| `uid` | A fixed id of this device (e.g. from the chip), hex. |
-| `name` | A name people gave it (capability `persist`), else empty. |
-| `boot` | A random id of this start of the device, hex. A changed `boot` means the device restarted: its clock and buffer are new. |
+| `uid` | A fixed id of this device (e.g. from the chip): 2–16 upper-case hex digits, an even number of them. |
+| `name` | A name people gave it (`NAME`, below), else empty. |
+| `boot` | A random id of this start of the device, 8 upper-case hex digits. A changed `boot` means the device restarted: its clock and buffer are new. |
 | `cfg` | The configuration in force (section 4.3): 16 upper-case hex digits, or `none`. |
 | `last` | The last event sequence number given. |
+| `conn` | The number of this connection: each valid `HELLO` since the device started counts one up, from 1. A host whose `conn` went up by more than one since its own `HELLO` before knows that another host greeted the device in between (section 4.4). |
 | `auth` | The authentication methods the device offers, e.g. `hmac` (section 7); missing for none. |
+
+The device sends the fields in the order of this table.
+
+`INFO` is answered on every connection, active or not (section 3), and
+changes nothing:
+
+```
+C1 INFO
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 held=1
+```
+
+Its fields, in this order, mean what they mean in `HELLO`; `held` is `1`
+while a host holds the device (a connection is active and its last valid
+line came less than 2 s ago), else `0`.
 
 `NAME "<name>"` (capability `persist`) gives the device a name and stores
 it: at most 32 bytes of UTF-8, `NAME ""` for none. It answers `OK`,
@@ -336,7 +379,7 @@ A2
   data lines give the level of every configured input now, by ascending pin
   number; the final `OK` follows, then the events from `s` on. A new session
   starts at `last + 1` from `HELLO`; a session that continues after a break
-  (same `boot`) starts after the last event the host took in. `START`
+  (below) starts after the last event the host took in. `START`
   acknowledges every event before `s`; an `s` beyond `last + 1` counts as
   `last + 1`. If `s` is older than the buffer, the response says
   `lost=<count>` and the events start at the oldest buffered one.
@@ -374,9 +417,13 @@ The host takes in every event exactly once and in order of its number: it
 drops numbers it already has, takes no event while an earlier one is
 missing, and asks with `N<s>` for the first missing one when it sees a gap
 or a line with a wrong checksum. It acknowledges events it does not know
-and otherwise ignores them. A host that finds a changed `boot` after a
-break MUST NOT continue the session: it starts a new one or ends the
-connection.
+and otherwise ignores them.
+
+After a break, a host continues its session only if `HELLO` shows the
+`boot` and `cfg` of the session, a `last` not below the last event it took
+in, and a `conn` one up from its own `HELLO` before, so that no other host
+greeted the device in between. Otherwise it MUST NOT continue the session:
+it starts a new one or ends the connection.
 
 ### 4.5 Outputs
 
@@ -428,7 +475,8 @@ configuration line.
   the connection counts as broken.
 - The host sends a line at least every second (`C<n> PING` if nothing else;
   the response is `OK <time>`). After the watchdog time without a valid line
-  from the host, the device enters the safe state, reports it with the
+  from the host on the active connection (lines on others do not count,
+  section 3), the device enters the safe state, reports it with the
   event `SAFE` and keeps buffering events. The host chooses the watchdog
   time (`CFG WATCHDOG`) and SHOULD treat a break shorter than it as
   harmless: the outputs never changed. The watchdog runs while outputs are
@@ -441,8 +489,9 @@ configuration line.
   held by a link stays held (section 4.5). A device with the capability
   `halt` also stops every car, as `DRIVE halt` does, and turns its own
   start lights off, as `LIGHTS stop` does. The device enters the safe state
-  when the watchdog strikes, on `BYE` and `RESTART`, and at power-up if it
-  has a stored configuration or the capability `halt`. Only the host ends
+  when the watchdog strikes, when another host takes over (section 3), on
+  `BYE` and `RESTART`, and at power-up if it has a stored configuration or
+  the capability `halt`. Only the host ends
   it: its first `OUT` for the outputs, for all at once (those it does not
   name take the level last asked for, else their `init`), and its first
   `DRIVE` for the cars. Until then nothing else takes an output from its
@@ -455,7 +504,8 @@ configuration line.
 ### 4.7 Bye
 
 `BYE`: the device enters the safe state (section 4.6), keeps its buffer
-and configuration and waits for the next session.
+and configuration and waits for the next session. Its connection is no
+longer active (section 3).
 
 ### 4.8 Settings (capability `settings`)
 
@@ -642,7 +692,7 @@ and finish, timing point, refuel zone, speed trap).
 
 ## 6. Capabilities
 
-Every device MUST support `HELLO`, `CAPS`, `START` (with its `LEVEL`
+Every device MUST support `HELLO`, `INFO`, `CAPS`, `START` (with its `LEVEL`
 lines), `PING`, `TIME`, `BYE`, acknowledgement and sending again (`A`, `N`,
 the event `LOST`), ticks and log lines (`T`, `L`).
 
@@ -744,7 +794,7 @@ R41 OK
 
 So that more can be added without a new major version:
 
-- `HELLO` is always answered. A device MAY list further methods in `auth=`
+- `HELLO` and `INFO` are always answered. A device MAY list further methods in `auth=`
   and MAY ask for authentication for more commands (e.g. every command but
   `HELLO`, `AUTH` and `BYE`, with no events until then), answering them
   `ERR auth_required`.
@@ -797,7 +847,7 @@ the offset and drift of every clock.
 
 ```
 C1 HELLO 1
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 conn=1
 C2 CAPS
 R2 CAP io
 R2 OK
