@@ -590,11 +590,11 @@ held, or not held at all, is left as it is, without an event. When a
 configuration comes into force, a link that is also in the new one,
 unchanged (the same input, output, `when`, `set` and `mode`), keeps its
 state, holding or not, and an input that stays configured unchanged keeps
-its reported level and a change under way; an output that no link holds
-any more is released (`LINK released`, by ascending output, also when it
-is no longer configured, and for every held output on `CFG CLEAR`); then
-the new or changed links whose input is at `when` hold. Links count in `cfg` like every other
-configuration line.
+its reported level and a change under way; an output that no link holds any
+more is released (`LINK released`, by ascending output, also when it is no
+longer configured, and for every held output on `CFG CLEAR`); then the new
+or changed links whose input is at `when` hold. Links count in `cfg` like
+every other configuration line.
 
 ### 4.6 Tick, clock and safe state
 
