@@ -40,7 +40,7 @@ Every line a host or device sends MUST carry a correct checksum.
 | `@restart boot=<hex>` | The device loses power and powers up again with this `boot`, or, after it answered `RESTART`, restarts so; what it stored stays. The clock starts again at 0. | The clock starts again at 0. |
 | `@connect [tcp\|ble] [<name>]` | A host connects: over TCP, over Bluetooth LE (bonded, subscribed on an encrypted link), else over a serial link. The connection has this name, else `main`; the `>` and `<` lines after it are on it. | The host gets a working connection (again). |
 | `@use <name>` | The `>` and `<` lines after it are on this connection, which is still open. | — |
-| `@disconnect [<name>]` | The host on this connection, else on the one in use, goes away. | The connection breaks. |
+| `@disconnect [<name>]` | The host on this connection, else on the one in use, goes away; what the device still sends on it is lost and not compared (a device cannot tell on a serial link). | The connection breaks. |
 | `@closed <name>` | The device has ended this connection, a TCP or Bluetooth LE one (section 3). | — |
 | `@out <pin> H\|L` | The output pin has this level now. | — |
 | `@taken <s> …` | — | The host has taken in exactly these events, by number, in this order, since the file began. |
@@ -80,7 +80,7 @@ within the specification, so the test allows them:
   `PINS` sent again are answered as the file answered them last. `INFO`
   is answered whenever it comes, with `held=0` and the other fields as
   the file's last `HELLO` response before it gave them (before any, from
-  `@device`, with an empty name).
+  `@device`, with `proto=1.0`, an empty name and `conn=0`).
 - **Configuration.** Between `CFG BEGIN` and `CFG END` the host may send
   the file's lines in any order. The test then answers `CFG END` with the
   `cfg` of the lines as the host sent them (section 4.3), and puts it in
