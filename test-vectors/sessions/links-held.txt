@@ -103,32 +103,58 @@
 > C23 CFG END
 < R23 ERR bad_args
 @out 6 H
-# A new configuration: the button's latch, unchanged in it, goes on
-# holding output 6, without an event.
+# The latch holds output 6 again; the button goes up. OUT asks for L
+# while it is held.
 @edge 46 H 1450000
 < E11 IN 46 H 1450000
 @edge 46 L 1500000
 < E12 IN 46 L 1500000
 < E13 LINK 6 held 1500000
 @out 6 L
-> A13
-> C24 CFG BEGIN
-< R24 OK
-> C25 CFG IN 5 pull=up debounce=0
-< R25 OK
-> C26 CFG IN 46 debounce=0
-< R26 OK
-> C27 CFG OUT 6 init=H safe=L
-< R27 OK
-> C28 CFG LINK 46 6 when=L set=L
-< R28 OK
-> C29 CFG WATCHDOG 3000
-< R29 OK
-> C30 CFG END
-< R30 OK cfg=61BE46231CC762B0
-@out 6 L
-# CFG CLEAR releases every held output.
-> C31 CFG CLEAR
-< R31 OK
-< E14 LINK 6 released 1500000
+@edge 46 H 1550000
+< E14 IN 46 H 1550000
 > A14
+> C24 OUT 6=L
+< R24 OK
+@out 6 L
+# The same links again, in another order: each keeps its state, so the
+# latch goes on holding though its button is up, without an event, and
+# output 6 keeps the level OUT asked for.
+> C25 CFG BEGIN
+< R25 OK
+> C26 CFG IN 5 pull=up debounce=0
+< R26 OK
+> C27 CFG IN 46 debounce=0
+< R27 OK
+> C28 CFG OUT 6 init=H safe=L
+< R28 OK
+> C29 CFG OUT 7 init=H safe=L
+< R29 OK
+> C30 CFG LINK 5 7 when=L set=L mode=follow
+< R30 OK
+> C31 CFG LINK 5 6 when=L set=L mode=follow
+< R31 OK
+> C32 CFG LINK 46 6 when=L set=L
+< R32 OK
+> C33 CFG WATCHDOG 3000
+< R33 OK
+> C34 CFG END
+< R34 OK cfg=33B5FC0F37D5CD46
+@out 6 L
+> C35 RELEASE 6
+< R35 OK
+< E15 LINK 6 released 1550000
+@out 6 L
+> A15
+# The switch holds 7, then 6, in the order of the links; CFG CLEAR
+# releases them by ascending output.
+@edge 5 L 1600000
+< E16 IN 5 L 1600000
+< E17 LINK 7 held 1600000
+< E18 LINK 6 held 1600000
+> A18
+> C36 CFG CLEAR
+< R36 OK
+< E19 LINK 6 released 1600000
+< E20 LINK 7 released 1600000
+> A20

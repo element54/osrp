@@ -69,7 +69,7 @@
 @closed t
 > C2 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
 < R2 ERR insecure_link
-# A nonce from another connection is no good.
+# A HELLO, here on another connection, drops the nonce.
 @use main
 > C15 HELLO 1
 < R15 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 session=5E55000000000004 safe=1 auth=hmac
@@ -88,3 +88,42 @@
 < R3 OK
 > C4 SET END proof=e4aceeb32acf99fa33093be1877c6282a918a8f087f741bbe1ff6c351f840277
 < R4 ERR auth_failed
+# One nonce at a time: a second AUTH replaces the first.
+@at 124000000
+@nonce 5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A
+> C5 AUTH hmac
+< R5 OK nonce=5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A
+@nonce A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5
+> C6 AUTH hmac
+< R6 OK nonce=A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5
+> C7 SET BEGIN
+< R7 OK
+> C8 SET radios=ble
+< R8 OK
+> C9 SET END proof=f748c71795f861c62a93c7f2badaf13631ee775c75b50eaa9daf453442da59e9
+< R9 ERR auth_failed
+# busy holds for the whole device: AUTH on another connection is busy too.
+@use main
+> C18 HELLO 1
+< R18 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=6 session=5E55000000000006 safe=1 auth=hmac
+@closed b2
+> C19 AUTH hmac
+< R19 ERR busy
+# A proof on an action refused for another reason is not checked and
+# brings no busy, but uses up the nonce.
+@at 125000000
+@nonce 3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C
+> C20 AUTH hmac
+< R20 OK nonce=3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C
+> C21 SET BEGIN
+< R21 OK
+> C22 SET volume=1
+< R22 ERR no_such_setting
+> C23 SET END proof=5b2212a0f4a12ca51f7f4ac68ccf5af799999b54a1f3ccd1e840ff5ac799e871
+< R23 ERR no_such_setting
+> C24 SET BEGIN
+< R24 OK
+> C25 SET radios=ble
+< R25 OK
+> C26 SET END proof=13d16e31c97a1ef5b74c07ccac490e91b914a9bcd2bb5842a3b7628bc8eafccc
+< R26 ERR auth_failed

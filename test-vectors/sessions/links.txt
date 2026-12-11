@@ -88,3 +88,11 @@
 < E10 LINK 6 released 1820000
 @out 6 H
 > A10
+# The OUT above named only held outputs and still ended the safe state that
+# HELLO began: 3 s after the host's last line, the watchdog strikes.
+@at 4819999
+@at 4820000
+< E11 SAFE 4820000 watchdog
+@out 6 L
+@out 7 L
+> A11

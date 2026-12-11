@@ -4,8 +4,9 @@
 # RELEASE, and a configuration that comes into force, stay at safe; only
 # OUT ends it, and outputs it does not name stay safe; BYE enters it too,
 # each time with a SAFE event and its reason, but a device already safe
-# reports no SAFE; refused OUT and CFG CLEAR do not end it; the watchdog
-# strikes exactly at 1500 and 600000 ms.
+# reports no SAFE; refused OUT, RELEASE and CFG CLEAR do not end it; a
+# refused HELLO feeds the watchdog, which strikes exactly at 1500 and
+# 600000 ms.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -90,6 +91,9 @@
 @out 6 L
 @out 7 L
 > A9
+# RELEASE does not end the safe state: 2 s later the watchdog finds the
+# device safe and reports nothing.
+@at 5400000
 # A configuration that comes into force keeps the outputs at safe.
 > C19 CFG BEGIN
 < R19 OK
@@ -129,7 +133,7 @@
 < R2 LEVEL 5 H
 < R2 LEVEL 46 H
 < R2 OK
-< E10 SAFE 3400000 bye
+< E10 SAFE 5400000 bye
 > A10
 > C3 OUT 6=L 7=H
 < R3 OK
@@ -163,27 +167,32 @@
 > C10 OUT 6=H
 < R10 OK
 @out 6 H
-@at 9499999
+# A refused HELLO on the active connection is a valid line: it feeds the
+# watchdog.
+@at 8500000
+> C11 HELLO 2
+< R11 ERR unsupported proto=1.0
+@at 9999999
 @out 6 H
-@at 9500000
-< E12 SAFE 9500000 watchdog
+@at 10000000
+< E12 SAFE 10000000 watchdog
 @out 6 L
 > A12
-> C11 CFG BEGIN
-< R11 OK
-> C12 CFG OUT 6 init=H safe=L
+> C12 CFG BEGIN
 < R12 OK
-> C13 CFG WATCHDOG 600000
+> C13 CFG OUT 6 init=H safe=L
 < R13 OK
-> C14 CFG END
-< R14 OK cfg=83BEE6BCC17C420F
+> C14 CFG WATCHDOG 600000
+< R14 OK
+> C15 CFG END
+< R15 OK cfg=83BEE6BCC17C420F
 # ... and 600000 ms.
-> C15 OUT 6=H
-< R15 OK
+> C16 OUT 6=H
+< R16 OK
 @out 6 H
-@at 609499999
+@at 609999999
 @out 6 H
-@at 609500000
-< E13 SAFE 609500000 watchdog
+@at 610000000
+< E13 SAFE 610000000 watchdog
 @out 6 L
 > A13

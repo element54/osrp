@@ -48,7 +48,7 @@
 < R14 ERR update_failed
 > C15 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
 < R15 ERR not_configured
-# The image, its blocks out of order and one twice.
+# A block must start at a multiple of chunk; with one missing, END fails.
 @nonce 13579BDF02468ACE13579BDF02468ACE
 > C16 AUTH hmac
 < R16 OK nonce=13579BDF02468ACE13579BDF02468ACE
@@ -60,7 +60,7 @@
 < R19 OK
 > C20 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
 < R20 OK
-# Missing a block, END fails.
+# APPLY before END is refused; END finds block 128 missing.
 > C21 UPDATE APPLY
 < R21 ERR not_configured
 > C22 UPDATE END

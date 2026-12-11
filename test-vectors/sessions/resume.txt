@@ -63,8 +63,8 @@
 @use b
 > C4 CFG BEGIN
 < R4 OK
-# b breaks: the device notices. Nobody holds it, the collection is gone,
-# and the watchdog strikes 2 s after b's last line.
+# b breaks: the device notices. Nobody holds it, and the watchdog
+# strikes 2 s after b's last line.
 @disconnect b
 @use c
 > C4 INFO
