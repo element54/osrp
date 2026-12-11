@@ -330,7 +330,8 @@ the same line as a valid `HELLO` before it, byte for byte but for the
 checksum, on the connection that `HELLO` made active and that still is,
 with no other valid line from the host on it and no valid `HELLO` on any
 connection since. It is answered with the same `session` and `conn`, and
-`safe` and `last` as they are now, and changes nothing. Every other `HELLO`
+`safe` and `last` as they are now, and changes nothing (it is a valid
+line all the same, section 2). Every other `HELLO`
 is checked as new, also one after a refused `HELLO`.
 
 `INFO` is answered on every connection, active or not (section 3), and
@@ -526,7 +527,8 @@ like any other. The times of events need not rise with their numbers (an
 `IN` carries the time of its first edge, a `FALSESTART` the time of the
 false start). Events due at the same instant are buffered in this order:
 changes of inputs by ascending pin, each followed by the `LINK` events it
-causes, then the watchdog's `SAFE`.
+causes, then the watchdog's `SAFE`; events sent again at that instant go
+out before new ones.
 
 **Sending again.**
 
@@ -611,15 +613,16 @@ held, or not held at all, is left as it is, without an event, and
 When a configuration comes into force, an input whose `CFG IN` line stays
 the same keeps its reported level and a change under way; any other input
 starts at the level it reads. A link that is also in the new one, unchanged
-(the same input, output, `when`, `set` and `mode`, and its input and output
-lines unchanged too), keeps its state, holding or not; every other link of
-the new configuration holds if its input's reported level is `when`. Then
-an output that no link holds any more is released and takes its wanted
-level, as on `RELEASE` (`LINK released`, by ascending output, also when it
-is no longer configured, and for every held output on `CFG CLEAR`), and an
-output held now but not before is held (`LINK held`, in the order of the
-links); an output held before and after gives no event. Links count in
-`cfg` like every other configuration line.
+(the same input, output, `when`, `set` and `mode`, its input's line
+unchanged and its output kept, i.e. with the same `safe`), keeps its state,
+holding or not; every other link of the new configuration holds if its
+input's reported level is `when`. Then an output that no link holds any
+more is released and takes its wanted level, as on `RELEASE`
+(`LINK released`, by ascending output, also when it is no longer
+configured, and for every held output on `CFG CLEAR`), and an output held
+now but not before is held (`LINK held`, in the order of the links); an
+output held before and after gives no event. Links count in `cfg` like
+every other configuration line.
 
 ### 4.6 Tick, clock and safe state
 
@@ -945,9 +948,9 @@ R41 OK
 - `AUTH hmac` answers a fresh nonce of 16 bytes from a cryptographic random
   source, as 32 hex digits. The device keeps one nonce at a time, the last
   it gave. It is good for one proof on its connection until 60 s have
-  passed: the next command that carries a `proof` uses it up, whether the
-  proof is right or not, and a new `AUTH`, any valid `HELLO` and the end
-  of its connection drop it.
+  passed: the next command that carries a `proof`, whatever command it is,
+  uses it up, whether the proof is right or not, and a new `AUTH`, any
+  valid `HELLO` and the end of its connection drop it.
 - The protected action carries the field `proof=<64 hex digits>`:
   HMAC-SHA256 with the key over the nonce's 16 bytes, then the `uid` as
   `HELLO` gives it, a `\n`, and the text of the action, each of its lines
@@ -1029,7 +1032,8 @@ R41 OK
 So that more can be added without a new major version:
 
 - `HELLO` and `INFO` are always answered. A device MAY list further
-  methods in `auth=`, and a later version may protect more (e.g. a login
+  methods in `auth=` (one it does not offer is `ERR unsupported` to
+  `AUTH`), and a later version may protect more (e.g. a login
   for a whole session, with no events until then).
 - TLS for TCP would wrap the stream before the first line; the lines stay
   the same.

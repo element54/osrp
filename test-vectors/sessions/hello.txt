@@ -72,7 +72,7 @@
 > C13 HELLO 1
 < R13 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=4 conn=8 session=5E55000000000008 safe=1
 @closed t
-# A HELLO while no connection is active makes the device safe too.
+# A host on a new connection switches the power on; its connection breaks.
 @connect tcp u
 > C1 INFO
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=8 safe=1 held=1
@@ -82,6 +82,7 @@
 < R3 OK
 @out 6 H
 @disconnect u
+# A HELLO while no connection is active makes the device safe too.
 @connect tcp v
 > C1 INFO
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=9 safe=0 held=0
