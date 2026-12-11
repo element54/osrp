@@ -1,0 +1,90 @@
+# Keys and proofs (section 7): KEY only over a serial link; a new key and
+# KEY clear need a proof; a proof fits its own action only; hex a host
+# sends may be lower case; a nonce runs out once 60 s have passed and
+# belongs to its connection. Key 1 is the bytes 00 to 1F, key 2 the bytes
+# F0 E1 D2 … EE FF.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@setting radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+@setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 auth=hmac
+> C2 KEY clear
+< R2 ERR auth_required
+> C3 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+< R3 OK
+> C4 KEY set f0e1d2c3b4a5968778695a4b3c2d1e0f00112233445566778899aabbccddeeff
+< R4 ERR auth_required
+> C5 KEY clear
+< R5 ERR auth_required
+# A proof for KEY set does not fit KEY clear.
+@nonce 2B7E151628AED2A6ABF7158809CF4F3C
+> C6 AUTH hmac
+< R6 OK nonce=2B7E151628AED2A6ABF7158809CF4F3C
+> C7 KEY clear proof=26c683811d680ed649319c9d1174d91347baf701db60cd33f3758d5561e40081
+< R7 ERR auth_failed
+# The text proved has the new key in upper case; the proof may come in
+# upper case too.
+@at 2000000
+@nonce 6BC1BEE22E409F96E93D7E117393172A
+> C8 AUTH hmac
+< R8 OK nonce=6BC1BEE22E409F96E93D7E117393172A
+> C9 KEY set f0e1d2c3b4a5968778695a4b3c2d1e0f00112233445566778899aabbccddeeff proof=C349ED5A642C175B26A0A299F4DFEDEAEB6E6198069DF4E26B4EEED08BFCF85A
+< R9 OK
+# A nonce runs out once 60 s have passed.
+@nonce AE2D8A571E03AC9C9EB76FAC45AF8E51
+> C10 AUTH hmac
+< R10 OK nonce=AE2D8A571E03AC9C9EB76FAC45AF8E51
+@at 62000000
+> C11 KEY clear proof=494d70ed86aef8a89ec23b9d4989dfb0bdb5ef9cebc28041f2579b38d35437cc
+< R11 ERR auth_failed
+@at 63000000
+@nonce 30C81C46A35CE411E5FBC1191A0A52EF
+> C12 AUTH hmac
+< R12 OK nonce=30C81C46A35CE411E5FBC1191A0A52EF
+@at 122999999
+> C13 KEY clear proof=12028e02d56ec6a7c1cfc95c109bc75681246cdc9a61173346cd04e93726b76a
+< R13 OK
+> C14 AUTH hmac
+< R14 ERR auth_required
+# KEY is refused over TCP and Bluetooth LE.
+@connect tcp t
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 auth=hmac
+> C2 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+< R2 ERR insecure_link
+> C3 KEY clear
+< R3 ERR insecure_link
+@connect ble b
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=3 auth=hmac
+@closed t
+> C2 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+< R2 ERR insecure_link
+# A nonce from another connection is no good.
+@use main
+> C15 HELLO 1
+< R15 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 auth=hmac
+@closed b
+> C16 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+< R16 OK
+@nonce F69F2445DF4F9B17AD2B417BE66C3710
+> C17 AUTH hmac
+< R17 OK nonce=F69F2445DF4F9B17AD2B417BE66C3710
+@connect ble b2
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=5 auth=hmac
+> C2 SET BEGIN
+< R2 OK
+> C3 SET radios=ble
+< R3 OK
+> C4 SET END proof=e4aceeb32acf99fa33093be1877c6282a918a8f087f741bbe1ff6c351f840277
+< R4 ERR auth_failed
