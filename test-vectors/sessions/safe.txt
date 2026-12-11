@@ -102,12 +102,11 @@
 < R26 OK cfg=86E6ECABCD7244F6
 @out 6 L
 @out 7 L
-# The first OUT ends the safe state for every output; 7, not named, takes
-# its init.
+# The first OUT ends the safe state; 7, not named, stays at safe.
 > C27 OUT 6=H
 < R27 OK
 @out 6 H
-@out 7 H
+@out 7 L
 # BYE enters the safe state without an event, and the watchdog finds the
 # device safe already: no SAFE either.
 > C28 BYE

@@ -332,13 +332,16 @@ wrong, the configuration before stays in force:
   not define or a field given twice; `no_such_pin`, `pin_cannot`).
   A refused line spoils the collection: `CFG END` then answers `ERR` with
   the code of the first refused line.
-- `CFG END` checks the lines together: a pin used twice is `pin_in_use`, a
-  link to a pin not configured as input or output is `not_configured`, and
-  links to one output with different `set` are `bad_args`.
+- `CFG END` checks the lines together: a pin used as input and as output
+  (or as a sensor's pin as well) is `pin_in_use`; a link to a pin not
+  configured as input or output is `not_configured`; a link whose `set`
+  is not its output's `safe` level, the same link twice, and `WATCHDOG 0`
+  with an output configured or on a device with `halt` are `bad_args`.
 - `CFG END` without `CFG BEGIN`, and a configuration line outside one, is
   `not_configured`. A `CFG BEGIN` while collecting starts afresh. After
   `CFG END`, whatever it answers, nothing is being collected.
-- A later `CFG WATCHDOG` replaces an earlier one.
+- A later `CFG WATCHDOG`, and a later `CFG IN`, `OUT` or `SENSOR` for the
+  same pin or sensor, replaces an earlier one.
 
 ```
 C4 CFG BEGIN
@@ -363,11 +366,12 @@ R9 OK cfg=024A23FEB0AF9C01
   configuration comes into force and kept at `safe` in the safe state
   (section 4.6). Default `init=L`; `safe` defaults to `init`.
 - `CFG LINK <input> <output> when=H|L set=H|L [mode=latch|follow]`: links
-  a configured input to a configured output in the device (section 4.5).
-  Default `mode=latch`. An input may be linked to several outputs.
+  a configured input to a configured output in the device (section 4.5);
+  `set` is the output's `safe` level. Default `mode=latch`. An input may be
+  linked to several outputs.
 - `CFG WATCHDOG <ms>`: how long without a line from the host before the safe
-  state (section 4.6): from 1500 to 600000, or `0` to turn it off. Default
-  2000.
+  state (section 4.6): from 1500 to 600000; `0` turns it off, only on a
+  device without `halt` and with no output configured. Default 2000.
 - `CFG END [save=1]`: puts it in force. With `save=1` (capability `persist`,
   else `unsupported`) the device also stores it and uses it after
   power-up, starting in the safe state (section 4.6); if storing fails, it
@@ -507,20 +511,25 @@ level it reads then, without waiting for `debounce`):
 - `mode=follow` (a switch): the link holds the output while the input
   stays at `when`; `RELEASE` does not end that.
 
-An output is held while any of its links holds it; the links to one output
-have the same `set`. While an output is held, `OUT` for it is answered `OK`
-but only remembered; on release the output takes the level last asked for
-by `OUT` since the configuration came into force, else its `init`, or in
-the safe state its `safe` level (section 4.6). So a host that has not yet
-seen the button can never switch the power on again by mistake. The device
-reports both as events: `LINK <output> held <time>` when the output becomes
+An output is held while any of its links holds it, always at its `safe`
+level. Each output has a *wanted* level: its `init` when the configuration
+comes into force (its `safe` level in the safe state), its `safe` level
+from when the device enters the safe state (section 4.6), and the level
+`OUT` asks for when it names the output. While an output is held, `OUT` for it is answered `OK` but only
+changes its wanted level; on release the output takes its wanted level. So
+a host that has not yet seen the button can never switch the power on
+again by mistake. The device reports both as events: `LINK <output> held <time>` when the output becomes
 held and `LINK <output> released <time>` when no link holds it any more,
 besides the input's own `IN` event. `IO` gives the level the output has,
 held or not. The time of a `LINK` event is when the output was switched:
 when the input's change was reported, when the configuration came into
 force, or when the `RELEASE` came. `RELEASE` of several outputs gives their
 events in the order named; an output still held, or not held at all, is
-left as it is, without an event. Links count in `cfg` like every other
+left as it is, without an event. When a configuration comes into force, a
+link that is also in the new one, unchanged, goes on holding; an output
+that no link holds any more is released (`LINK released`, also when it is
+no longer configured, and for every held output on `CFG CLEAR`); then links
+whose input is at `when` hold. Links count in `cfg` like every other
 configuration line.
 
 ### 4.6 Tick, clock and safe state
@@ -544,21 +553,22 @@ configuration line.
   cars (only with `halt`), each ended apart (below); the watchdog strikes,
   and reports `SAFE`, only while one of them is not in the safe state, and
   then puts both in it.
-- **Safe state.** Every configured output is at its `safe` level, but one
-  held by a link stays held (section 4.5). A device with the capability
-  `halt` also stops every car, as `DRIVE halt` does, and turns its own
-  start lights off, as `LIGHTS stop` does. The device enters the safe state
-  when the watchdog strikes, when another host takes over (section 3), on
-  `BYE`, `RESTART`, `UPDATE APPLY` and `BOOTLOADER` (section 8), and at
-  power-up if it has a stored configuration or the capability `halt`. Only
-  the host ends it: its first `OUT` for the outputs, for all at once (those
-  it does not name take the level last asked for, else their `init`,
-  section 4.5), and its first `DRIVE` for the cars. Until then nothing else
-  takes an output from its `safe` level: an output that a link or `RELEASE`
-  releases goes to `safe`, and a configuration that comes into force sets
-  its outputs to `safe`, not `init`; `CFG CLEAR` does not end it either.
-  After a new session, or a session continued after a break, the host MUST
-  set the outputs again, and SHOULD name every output in its first `OUT`. A
+- **Safe state.** Every configured output is at its `safe` level (where a
+  link holds it anyway, section 4.5). A device with the capability `halt`
+  also stops every car, as `DRIVE halt` does, and turns its own start
+  lights off, as `LIGHTS stop` does. Entering the safe state, the device
+  forgets the levels `OUT` asked for before: every output's wanted level
+  becomes `safe`. The device enters it when the watchdog strikes, when
+  another host takes over (section 3), on `BYE`, `RESTART` (section 4.8),
+  `UPDATE APPLY` and `BOOTLOADER` (section 8), and at power-up if it has a
+  stored configuration or the capability `halt`. Only the host ends it:
+  its first `OUT` for the outputs and its first `DRIVE` for the cars.
+  Outputs that `OUT` does not name stay at `safe` until an `OUT` names
+  them. Until then nothing else takes an output from its `safe` level: a
+  configuration that comes into force puts its outputs at `safe`, not
+  `init`, and `CFG CLEAR` does not end the safe state. After a new
+  session, or a session continued after a break, the host MUST set the
+  outputs again. A
   `HELLO` that does not take over (on the active connection, or while none
   is active) leaves the outputs as they are until the watchdog strikes, so
   a host MUST NOT take them for safe after its `HELLO`.

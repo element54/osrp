@@ -1,6 +1,6 @@
 # Configuration (section 4.3): lines refused one by one, a spoiled
-# collection, checks of the whole, the configuration before staying, and
-# fields refused or ignored.
+# collection, checks of the whole, the configuration before staying,
+# fields refused or ignored, and lines that replace earlier ones.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -102,25 +102,27 @@
 > C41 IO
 < R41 LEVEL 5 H
 < R41 OK
-# A later WATCHDOG replaces an earlier one: 0, so never safe.
+# A later WATCHDOG replaces an earlier one: 3000, not 1500.
 > C42 CFG BEGIN
 < R42 OK
 > C43 CFG OUT 6 init=H safe=L
 < R43 OK
 > C44 CFG WATCHDOG 1500
 < R44 OK
-> C45 CFG WATCHDOG 0
+> C45 CFG WATCHDOG 3000
 < R45 OK
 > C46 CFG END
-< R46 OK cfg=67981DF2FA79E44C
-@at 2600000
+< R46 OK cfg=C54592A394C4918F
+@at 2500000
 @out 6 H
-@at 9000000
+@at 3999999
 @out 6 H
+@at 4000000
+@out 6 L
 > C47 CFG CLEAR
 < R47 OK
 > C48 HELLO 1
-< R48 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=6
+< R48 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=1 conn=6
 # A field a configuration line does not define, or one given twice, is
 # refused; fields CFG END does not know are ignored.
 > C49 CFG BEGIN
@@ -137,3 +139,34 @@
 < R54 OK
 > C55 CFG END colour=red
 < R55 OK cfg=28B9C239B8590647
+# The watchdog cannot be off while an output is configured.
+> C56 CFG BEGIN
+< R56 OK
+> C57 CFG OUT 6
+< R57 OK
+> C58 CFG WATCHDOG 0
+< R58 OK
+> C59 CFG END
+< R59 ERR bad_args
+# A later line for the same pin replaces an earlier one; the same link
+# twice is refused.
+> C60 CFG BEGIN
+< R60 OK
+> C61 CFG IN 4
+< R61 OK
+> C62 CFG IN 4 pull=up
+< R62 OK
+> C63 CFG END
+< R63 OK cfg=30E26EE807CE0A00
+> C64 CFG BEGIN
+< R64 OK
+> C65 CFG IN 4
+< R65 OK
+> C66 CFG OUT 6
+< R66 OK
+> C67 CFG LINK 4 6 when=L set=L
+< R67 OK
+> C68 CFG LINK 4 6 when=L set=L
+< R68 OK
+> C69 CFG END
+< R69 ERR bad_args

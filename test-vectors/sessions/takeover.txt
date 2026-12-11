@@ -78,7 +78,7 @@
 > C8 OUT 6=H
 < R8 OK
 @out 6 H
-@out 7 H
+@out 7 L
 # A third host over TCP takes over: the device closes the second.
 @at 6500000
 @connect tcp c
