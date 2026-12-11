@@ -30,12 +30,13 @@ Every line a host or device sends MUST carry a correct checksum.
 | `@for device` / `@for host` / `@for device host` | Which ends test against the file; first in every file. | |
 | `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist]` | Make the device with this identity; with `persist` it can store its configuration and name. | — |
 | `@pin <id> <label> <caps>` | The device offers this pin, as `PINS` lists it, in this order. | — |
+| `@setting <key> <type> …` | The device has this setting (capability `settings`), as `SETTINGS` lists it at first, in this order; stored settings stay across restarts. A device with settings marked `auth=1` has no key. | — |
 | `@level <pin> H\|L` | The pin reads this level from now on. Every pin reads `H` unless set. | — |
 | `@at <µs>` | The device clock moves to `<µs>` (never back) and the device does what is due then. | The device clock moves to `<µs>`. |
 | `@edge <pin> H\|L <µs>` | The clock moves to `<µs>` and the pin changes to that level then. | The clock moves to `<µs>`. |
 | `@power-on` | The device powers up at the clock's time. | — |
-| `@restart boot=<hex>` | The device loses power and powers up again with this `boot`; what it stored stays. The clock starts again at 0. | The clock starts again at 0. |
-| `@connect` | A host connects. | The host gets a working connection (again). |
+| `@restart boot=<hex>` | The device loses power and powers up again with this `boot`, or, after it answered `RESTART`, restarts so; what it stored stays. The clock starts again at 0. | The clock starts again at 0. |
+| `@connect [tcp]` | A host connects; with `tcp` over TCP, else over a serial link. | The host gets a working connection (again). |
 | `@disconnect` | The host goes away. | The connection breaks. |
 | `@out <pin> H\|L` | The output pin has this level now. | — |
 | `@taken <s> …` | — | The host has taken in exactly these events, by number, in this order, since the file began. |
