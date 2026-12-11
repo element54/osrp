@@ -46,11 +46,15 @@ Every line a host or device sends MUST carry a correct checksum.
 
 ## Playing a file to a device
 
-The test sends each `>` and `>!` line at the clock's time and does what the
-directives say. After each of those, everything the device sends until the
-next one must be exactly the `<` and `<-` lines that follow, in order;
-`T` and `L` lines from the device are left out of the comparison, and so
-are `< T` and `< L` lines in the file. `<!` lines are skipped.
+The test sends each `>` and `>!` line at the clock's time and does what
+each directive says; the device acts only at the times the clock is moved
+to. After each `>` or `>!` line and each directive, everything the device
+sends until the next one must be exactly the `<` and `<-` lines that
+follow it, in order. So a directive without `<` lines after it checks that
+the device sends nothing then (e.g. `@at 2000579` one microsecond before a
+debounce time is over). `T` and `L` lines from the device are left out of
+the comparison, and so are `< T` and `< L` lines in the file. `<!` lines
+are skipped.
 
 ## Playing a file to a host
 
