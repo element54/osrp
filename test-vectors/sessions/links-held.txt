@@ -15,7 +15,7 @@
 @level 5 L
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 5 pull=up debounce=0
@@ -58,12 +58,13 @@
 @edge 46 L 1100000
 < E3 IN 46 L 1100000
 > A3
-# The switch off: 7 is released, 6 stays held by the button.
+# The switch off: 7 is released, to safe, since no OUT asked for more
+# after HELLO; 6 stays held by the button.
 @edge 5 H 1200000
 < E4 IN 5 H 1200000
 < E5 LINK 7 released 1200000
 @out 6 L
-@out 7 H
+@out 7 L
 > A5
 > C15 OUT 6=H
 < R15 OK

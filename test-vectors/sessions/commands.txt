@@ -20,7 +20,7 @@
 >! C20 HELLO
 < R20 ERR bad_args
 > C3 HELLO 1
-< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C4 FLY
 < R4 ERR unknown_command
 > C5 PING
@@ -57,3 +57,20 @@
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1
 >! C10 TIME
 < R10 OK 1000500
+# A HELLO with a checksum makes it required at once; INFO is answered
+# without one all the same.
+> C12 HELLO 1
+< R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=3 session=5E55000000000003 safe=1
+>! C13 PING
+>! C14 INFO
+< R14 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 safe=1 held=1
+# Each connection has its own: on a new TCP connection lines without a
+# checksum are taken until it sends one.
+@connect tcp t
+>! C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 safe=1 held=1
+>! C2 PING
+>! C3 HELLO 1
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 session=5E55000000000004 safe=1
+>! C4 PING
+< R4 OK 1000500

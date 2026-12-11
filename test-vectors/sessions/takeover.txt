@@ -15,7 +15,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 4 pull=up debounce=500
@@ -28,11 +28,15 @@
 < R6 OK
 > C7 CFG END
 < R7 OK cfg=F254D37F2171024B
-@out 6 H
-@out 7 H
+@out 6 L
+@out 7 L
 > C8 START from=1
 < R8 LEVEL 4 H
 < R8 OK
+> C9 OUT 6=H 7=H
+< R9 OK
+@out 6 H
+@out 7 H
 # A second host connects over TCP: it may ask INFO, nothing else.
 @connect tcp b
 > C1 INFO
@@ -49,8 +53,8 @@
 @out 6 L
 @out 7 L
 > A1
-> C9 OUT 6=H 7=H
-< R9 OK
+> C10 OUT 6=H 7=H
+< R10 OK
 @out 6 H
 @out 7 H
 # A host holds the device until 2 s after its last line.
@@ -61,21 +65,23 @@
 @at 6000000
 > C5 INFO
 < R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 safe=0 held=0
-# HELLO takes over: the outputs go safe, reported as SAFE takeover.
+# HELLO takes over: the outputs go safe, reported as SAFE hello.
 > C6 HELLO 1
 < R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=F254D37F2171024B last=2 conn=2 session=5E55000000000002 safe=1
 @out 6 L
 @out 7 L
 # The serial link is no longer active: INFO only.
 @use main
-> C10 PING
-> C11 INFO
-< R11 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=1
+> C11 PING
+> C12 INFO
+< R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=1
 # The new host's first OUT ends the safe state.
 @use b
-> C7 START from=3
+> C7 START from=2
 < R7 LEVEL 4 H
 < R7 OK
+< E2 SAFE 6000000 hello
+> A2
 > C8 OUT 6=H
 < R8 OK
 @out 6 H

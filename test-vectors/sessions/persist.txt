@@ -12,7 +12,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CAPS
 < R2 CAP io
 < R2 CAP persist
@@ -41,7 +41,7 @@
 > C11 NAME "Basement Track"
 < R11 OK
 > C12 HELLO 1
-< R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=2 session=5E55000000000002 safe=0
+< R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=2 session=5E55000000000002 safe=1
 @disconnect
 @restart boot=11223344
 @out 6 L
@@ -65,10 +65,10 @@
 > C4 CFG CLEAR
 < R4 OK
 > C5 HELLO 1
-< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=11223344 cfg=none last=1 conn=2 session=5E55000000000004 safe=0
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=11223344 cfg=none last=1 conn=2 session=5E55000000000004 safe=1
 @disconnect
 @restart boot=55667788
 @at 1000
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=55667788 cfg=none last=0 conn=1 session=5E55000000000005 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=55667788 cfg=none last=0 conn=1 session=5E55000000000005 safe=1

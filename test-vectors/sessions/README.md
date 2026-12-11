@@ -50,6 +50,7 @@ file uses its value later (`resume=`); a host test sends the file's.
 | `@disconnect [<name>]` | The host on this connection, else on the one in use, goes away; what the device still sends on it is lost and not compared (a device cannot tell on a serial link). | The connection breaks. |
 | `@closed <name>` | The device has ended this connection, a TCP or Bluetooth LE one (section 3). | — |
 | `@out <pin> H\|L` | The output pin has this level now. | — |
+| `@corrupt-image` | The firmware image the device has written changes, as if its flash failed (section 8). | — |
 | `@taken <s> …` | — | The host has taken in exactly these events, by number, in this order, since the file began. |
 | `@end` | — | The host does not continue the session (it ends the connection or starts a new session); the file ends. |
 

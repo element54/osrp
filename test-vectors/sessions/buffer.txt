@@ -14,7 +14,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 4 debounce=0
@@ -25,6 +25,8 @@
 < R5 OK
 > C6 CFG END
 < R6 OK cfg=DE972373CD506DAF
+> C7 OUT 6=H
+< R7 OK
 @out 6 H
 # No session: the events wait. 255 fit, the 256th and 257th are dropped.
 @edge 4 L 1001000
@@ -290,11 +292,11 @@
 @out 6 L
 @edge 4 H 3001000
 @at 3100000
-> C7 HELLO 1
-< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=256 conn=2 session=5E55000000000002 safe=1
-> C8 START from=1
-< R8 LEVEL 4 H
-< R8 OK lost=3
+> C8 HELLO 1
+< R8 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=256 conn=2 session=5E55000000000002 safe=1
+> C9 START from=1
+< R9 LEVEL 4 H
+< R9 OK lost=3
 < E1 IN 4 L 1001000
 < E2 IN 4 H 1002000
 < E3 IN 4 L 1003000
@@ -555,11 +557,11 @@
 > A10
 < E257 LOST 3 3100000
 # A session that starts at the LOST event counts it in lost=.
-> C9 HELLO 1
-< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=257 conn=3 session=5E55000000000003 safe=1
-> C10 START from=257
-< R10 LEVEL 4 H
-< R10 OK lost=3
+> C10 HELLO 1
+< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=257 conn=3 session=5E55000000000003 safe=1
+> C11 START from=257
+< R11 LEVEL 4 H
+< R11 OK lost=3
 < E257 LOST 3 3100000
 > A257
 @edge 4 L 3200000

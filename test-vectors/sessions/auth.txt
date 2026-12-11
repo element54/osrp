@@ -16,7 +16,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0 auth=hmac
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1 auth=hmac
 > C2 KEY clear
 < R2 ERR auth_required
 > C3 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f

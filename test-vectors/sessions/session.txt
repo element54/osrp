@@ -1,5 +1,6 @@
-# The example of section 10: greeting, capabilities, pins, the
-# configuration of a track with two lanes, and a car passing lane 1.
+# The example of section 10: INFO, greeting, capabilities, pins, the
+# configuration of a track with two lanes, the power on, and a car passing
+# lane 1.
 @for device host
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -10,38 +11,44 @@
 @at 1000000
 @power-on
 @connect
-> C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
-> C2 CAPS
-< R2 CAP io
-< R2 OK
-> C3 PINS
-< R3 PIN 4 GPIO4 in,out,pullup,pulldown
-< R3 PIN 5 GPIO5 in,out,pullup,pulldown
-< R3 PIN 6 GPIO6 in,out,pullup,pulldown
-< R3 PIN 7 GPIO7 in,out,pullup,pulldown
-< R3 PIN 46 GPIO46 in
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=0 safe=0 held=0
+> C2 HELLO 1
+< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+> C3 CAPS
+< R3 CAP io
 < R3 OK
-> C4 CFG BEGIN
+> C4 PINS
+< R4 PIN 4 GPIO4 in,out,pullup,pulldown
+< R4 PIN 5 GPIO5 in,out,pullup,pulldown
+< R4 PIN 6 GPIO6 in,out,pullup,pulldown
+< R4 PIN 7 GPIO7 in,out,pullup,pulldown
+< R4 PIN 46 GPIO46 in
 < R4 OK
-> C5 CFG IN 4 pull=up debounce=500
+> C5 CFG BEGIN
 < R5 OK
-> C6 CFG IN 5 pull=up debounce=500
+> C6 CFG IN 4 pull=up debounce=500
 < R6 OK
-> C7 CFG OUT 6 init=H safe=L
+> C7 CFG IN 5 pull=up debounce=500
 < R7 OK
-> C8 CFG OUT 7 init=H safe=L
+> C8 CFG OUT 6 init=H safe=L
 < R8 OK
-> C9 CFG WATCHDOG 2000
+> C9 CFG OUT 7 init=H safe=L
 < R9 OK
-> C10 CFG END
-< R10 OK cfg=9BDFC976DB57CED0
+> C10 CFG WATCHDOG 2000
+< R10 OK
+> C11 CFG END
+< R11 OK cfg=9BDFC976DB57CED0
+@out 6 L
+@out 7 L
+> C12 START from=1
+< R12 LEVEL 4 H
+< R12 LEVEL 5 H
+< R12 OK
+> C13 OUT 6=H 7=H
+< R13 OK
 @out 6 H
 @out 7 H
-> C11 START from=1
-< R11 LEVEL 4 H
-< R11 LEVEL 5 H
-< R11 OK
 @edge 4 L 1734550
 @at 1740000
 < E1 IN 4 L 1734550

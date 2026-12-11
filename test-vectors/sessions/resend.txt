@@ -11,7 +11,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CAPS
 < R2 CAP io
 < R2 OK
@@ -36,8 +36,8 @@
 < R9 OK
 > C10 CFG END
 < R10 OK cfg=9BDFC976DB57CED0
-@out 6 H
-@out 7 H
+@out 6 L
+@out 7 L
 > C11 START from=1
 < R11 LEVEL 4 H
 < R11 LEVEL 5 H

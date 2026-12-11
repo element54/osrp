@@ -1,9 +1,11 @@
-# The safe state (section 4.6): the watchdog's limits; a line with a wrong
-# checksum does not feed it; in the safe state an output released by a
-# link or by RELEASE, and a configuration that comes into force, stay at
-# safe; only OUT ends it, and outputs it does not name stay safe; BYE
-# enters it too, each time with a SAFE event and its reason, but a device
-# already safe reports no SAFE.
+# The safe state (section 4.6): HELLO enters it, so a configuration comes
+# into force at safe; the watchdog's limits; a line with a wrong checksum
+# does not feed it; in the safe state an output released by a link or by
+# RELEASE, and a configuration that comes into force, stay at safe; only
+# OUT ends it, and outputs it does not name stay safe; BYE enters it too,
+# each time with a SAFE event and its reason, but a device already safe
+# reports no SAFE; refused OUT and CFG CLEAR do not end it; the watchdog
+# strikes exactly at 1500 and 600000 ms.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -15,7 +17,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG WATCHDOG 1499
@@ -42,16 +44,22 @@
 < R13 OK
 > C14 CFG END
 < R14 OK cfg=86E6ECABCD7244F6
-@out 6 H
-@out 7 H
+# HELLO made the device safe, so the configuration comes into force at
+# safe; OUT switches the outputs on.
+@out 6 L
+@out 7 L
 > C15 START from=1
 < R15 LEVEL 5 H
 < R15 LEVEL 46 H
 < R15 OK
+> C16 OUT 6=H 7=H
+< R16 OK
+@out 6 H
+@out 7 H
 # A line with a wrong checksum does not count: the watchdog strikes two
 # seconds after START.
 @at 2000000
->! C16 PING *0000
+>! C17 PING *0000
 @at 2999999
 @out 6 H
 @at 3000000
@@ -76,42 +84,42 @@
 @edge 46 H 3400000
 < E8 IN 46 H 3400000
 > A8
-> C17 RELEASE 6
-< R17 OK
+> C18 RELEASE 6
+< R18 OK
 < E9 LINK 6 released 3400000
 @out 6 L
 @out 7 L
 > A9
 # A configuration that comes into force keeps the outputs at safe.
-> C18 CFG BEGIN
-< R18 OK
-> C19 CFG IN 5 pull=up debounce=0
+> C19 CFG BEGIN
 < R19 OK
-> C20 CFG IN 46 debounce=0
+> C20 CFG IN 5 pull=up debounce=0
 < R20 OK
-> C21 CFG OUT 6 init=H safe=L
+> C21 CFG IN 46 debounce=0
 < R21 OK
-> C22 CFG OUT 7 init=H safe=L
+> C22 CFG OUT 6 init=H safe=L
 < R22 OK
-> C23 CFG LINK 46 6 when=L set=L
+> C23 CFG OUT 7 init=H safe=L
 < R23 OK
-> C24 CFG LINK 5 7 when=L set=L mode=follow
+> C24 CFG LINK 46 6 when=L set=L
 < R24 OK
-> C25 CFG WATCHDOG 2000
+> C25 CFG LINK 5 7 when=L set=L mode=follow
 < R25 OK
-> C26 CFG END
-< R26 OK cfg=86E6ECABCD7244F6
+> C26 CFG WATCHDOG 2000
+< R26 OK
+> C27 CFG END
+< R27 OK cfg=86E6ECABCD7244F6
 @out 6 L
 @out 7 L
 # The first OUT ends the safe state; 7, not named, stays at safe.
-> C27 OUT 6=H
-< R27 OK
+> C28 OUT 6=H
+< R28 OK
 @out 6 H
 @out 7 L
 # BYE enters the safe state, with an event; the watchdog then finds the
 # device safe already: no SAFE.
-> C28 BYE
-< R28 OK
+> C29 BYE
+< R29 OK
 @out 6 L
 @out 7 L
 @at 6000000
