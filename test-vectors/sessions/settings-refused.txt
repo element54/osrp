@@ -62,7 +62,7 @@
 > C20 SETTINGS brightness
 < R20 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
 < R20 OK
-# Authentication is checked before the value.
+# A missing key is found before a wrong value.
 > C21 SET BEGIN
 < R21 OK
 > C22 SET radios=bell
