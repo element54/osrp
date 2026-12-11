@@ -95,7 +95,8 @@ causes (e.g. the `LINK released` events of `RELEASE`).
 **Error codes:** `auth_required`, `auth_failed`, `bad_args`,
 `unknown_command`, `unsupported` (capability missing), `no_such_pin`,
 `pin_cannot` (the pin cannot do that), `pin_in_use`, `not_configured`,
-`busy`, `too_long`, `storage`, `update_failed`, `internal`.
+`busy`, `too_long`, `storage`, `update_failed`, `no_such_setting`,
+`insecure_link` (not on this transport, section 7.3), `internal`.
 
 ## 3. Transports
 
@@ -390,7 +391,133 @@ Links count in the configuration checksum like every other line.
 `BYE`: the device switches to the safe state, keeps its buffer and
 configuration and waits for the next session.
 
-### 4.8 Conformance
+### 4.8 Settings (capability `settings`)
+
+Settings are what a firmware lets people choose besides the configuration:
+which radios are on, the Wi-Fi network, how bright a lamp is. The device
+describes each of its settings, and the host shows and changes them
+without knowing them beforehand. So a firmware can add settings without a
+new version of OSRP and without new code in hosts. This specification
+fixes no settings; the keys below (`radios`, `wifi_ssid`, …) are examples.
+
+```
+C13 SETTINGS
+R13 SETTING radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+R13 SETTING wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
+R13 SETTING wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+R13 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+R13 SETTING led_mode enum values=off,steady,blink value=steady label="Status LED"
+R13 OK
+C14 SET BEGIN
+R14 OK
+C15 SET brightness=80
+R15 OK
+C16 SET wifi_ssid="Track 2"
+R16 OK
+C17 SET END
+R17 OK restart=1
+C18 RESTART
+R18 OK
+```
+
+**Listing.** `SETTINGS [<key>]` gives every setting, or only the one named
+(`no_such_setting` if there is none), one data line each, in the order a
+host shows them. `SETTING <key> <type> [key=value …]` describes one. The
+`key` is 1–32 bytes of `a`–`z`, `0`–`9`, `_` and `.`; it keeps its meaning
+in every firmware version, and a setting whose meaning changes gets a new
+key. The `type` decides the fields that belong to it and the values it
+takes:
+
+| Type | Fields | Value |
+| --- | --- | --- |
+| `bool` | | `0` or `1`. |
+| `int` | `min`, `max`, `step` (default 1), `unit` (optional token, e.g. `ms`, `%`) | A whole number from −2³¹ to 2³¹−1, from `min` to `max`, `min` plus a whole multiple of `step`. |
+| `enum` | `values=<a>,<b>,…` | One of `values`. |
+| `set` | `values=<a>,<b>,…` | Any of `values`, each once, joined by commas; empty for none. The device gives them in the order of `values`. |
+| `text` | `max` (1–64 bytes) | A string of at most `max` bytes of UTF-8. |
+| `secret` | `max` (1–64 bytes) | As `text`, but never sent by the device (section 7.3). |
+
+Choices in `values` are 1–24 bytes of `a`–`z`, `0`–`9` and `_`, at most 16
+per setting. After the fields of its type, a device sends these, in this
+order:
+
+- `value=<value>`: the value stored; a `text` value is a quoted string,
+  an empty `set` or `text` is `value=`. A `secret` has `empty=1` or
+  `empty=0` instead, saying only whether one is stored.
+- `auth=1`: changing the setting needs an authenticated session (section
+  7). Reading never does.
+- `restart=1`: a change takes effect only after the device restarts.
+- `pending=1`: the value stored is not in force yet; it waits for a
+  restart.
+- `group="…"`: optional, a heading in English, at most 32 bytes. Settings
+  with the same group are shown together under it, the groups in the order
+  they first come; settings without a group are shown without a heading.
+- `label="…"`: what the setting is called, in English, at most 48 bytes.
+- `help="…"`: optional, a sentence in English for people, at most 96
+  bytes.
+
+A device has at most 64 settings. Each `SETTING` line MUST fit in 255
+bytes (section 2) with the longest value the setting can have; a device
+leaves out `help` or shortens its texts until it does. A host shows a
+setting of a type it does not know with its value as text and does not
+offer to change it.
+
+**Language.** Keys and choices are for programs, the texts for people. A
+host MAY show texts of its own, e.g. translations, for keys and choices it
+knows; otherwise it shows the device's texts and the choices as they are.
+A device SHOULD therefore choose choices that people can read (`wifi`,
+`ble`).
+
+**Changing.** Settings are changed together, as the configuration is
+(section 4.3): between `SET BEGIN` and `SET END` the device collects the
+changes; `END` checks them, stores them and puts them in force. If anything
+is wrong, nothing changes:
+
+- `SET <key>=<value>` collects one change, e.g. `SET brightness=80` or
+  `SET wifi_ssid="Track 2"`; this `key=value` is the command's argument,
+  not a field to be ignored (section 2). It is answered at once, `OK` or
+  `ERR` with the first that applies of: `no_such_setting`, `insecure_link`
+  (a secret over TCP, section 7.3), `auth_required` (a setting with
+  `auth=1` in a session not authenticated), `too_long` (a `text` or
+  `secret` over `max`), `bad_args` (any other value the setting does not
+  take). A refused line spoils the collection: `SET END` then answers
+  `ERR` with the code of the first refused line.
+- `SET END` checks the changes together; values the device does not take
+  together are `bad_args`, with a text saying why. If storing fails, it
+  answers `storage`.
+- A later change of the same key replaces an earlier one.
+- `SET END` without `SET BEGIN`, and a `SET <key>=<value>` outside one, is
+  `not_configured`. A `SET BEGIN` while collecting starts afresh. After
+  `SET END`, whatever it answers, nothing is being collected. `HELLO`,
+  `BYE` and the end of the connection, also when another host takes over
+  (section 3), drop what is collected: nothing changes.
+- `SET END` answers `OK`, with `restart=1` while any setting is
+  `pending=1`. Changes of settings without `restart=1` are in force when
+  the response is sent; one that ends the host's own connection (e.g. the
+  radio it uses switched off) takes effect after the response.
+
+**Restart.** `RESTART` answers `OK`, then the device switches to the safe
+state and restarts as after power-up: a new `boot`, a new clock and an
+empty buffer. It needs no authentication, since a host can cut the power
+with `BYE` anyway. A host SHOULD NOT send it while a race runs and SHOULD
+tell people when settings wait for a restart. After `RESTART` the host
+connects again and starts a new session. A host that missed the response
+and finds a new `boot` does not send `RESTART` again.
+
+**Storage.** A device keeps its settings across restarts, with or without
+the capability `persist` (which is about the configuration and the name).
+A device that cannot reports `CAP settings volatile=1`: its settings go
+back to the firmware's defaults at every start, and none has `restart=1`.
+
+**Changes from elsewhere.** Settings may change at the device itself (e.g.
+reset by holding a button) or by another host. OSRP 1.0 has no event for
+that: a host SHOULD read `SETTINGS` again after every `HELLO`, before it
+shows or changes them, and not keep them from an earlier session.
+
+Settings are apart from the configuration: `cfg` in `HELLO` does not cover
+them, and `CFG CLEAR` and `KEY clear` leave them as they are.
+
+### 4.9 Conformance
 
 The [session vectors](test-vectors/sessions/) are conversations between a
 host and a device, line by line, that both ends test against. Where this
@@ -439,6 +566,7 @@ acknowledgement and sending again, and ticks.
 | `cars` | recognises car ids at sensors; `max=<highest id>` | `CFG SENSOR`, `CAR` |
 | `halt` | stops and releases every car at once | `DRIVE` |
 | `lights` | runs start lights of its own | `LIGHTS`, `GO`, `FALSESTART` |
+| `settings` | settings the device describes and the host changes (section 4.8); `volatile=1` if they are not kept across restarts | `SETTINGS`, `SET`, `RESTART`; `AUTH`, `KEY` with a setting marked `auth=1` |
 
 Reserved for later versions: `car_settings` (speed, brake and fuel per car),
 `telemetry` (throttle values, not buffered), `sync_out`/`sync_in` (section
@@ -449,7 +577,8 @@ Reserved for later versions: `car_settings` (speed, brake and fuel per car),
 Racing itself needs no authentication in version 1.0: serial links are
 local, TCP is meant for the local network only, and Bluetooth LE relies on
 its own pairing. **Changing the device's firmware does**, since otherwise
-anyone who reaches the device could replace it.
+anyone who reaches the device could replace it, and so does changing each
+setting the device marks with `auth=1` (section 4.8).
 
 Bluetooth LE pairing without a display or keys on the device ("Just
 Works") does not protect against an attacker in the middle while pairing,
@@ -461,13 +590,14 @@ opens it at the device; it does not remove it. Firmware stays protected by
 section 7.1, whose key is first set only over a serial link (section 7.2);
 a host SHOULD NOT send a new key over Bluetooth LE either. A device
 MAY ask for authentication over Bluetooth LE for more than firmware
-changes (section 7.3).
+changes (section 7.4).
 
 ### 7.1 Authentication (`hmac`)
 
-A device with the capability `update` or `bootloader` MUST support the
-method `hmac` and list it in `HELLO` as `auth=hmac`. It answers `UPDATE`
-and `BOOTLOADER` with `ERR auth_required` until the session is
+A device with the capability `update` or `bootloader`, or with a setting
+marked `auth=1` (section 4.8), MUST support the method `hmac` and list it
+in `HELLO` as `auth=hmac`. It answers `UPDATE`, `BOOTLOADER` and `SET` of a
+setting marked `auth=1` with `ERR auth_required` until the session is
 authenticated; everything else works without.
 
 ```
@@ -498,10 +628,27 @@ R41 OK
 - A forgotten key is cleared on the device itself, e.g. by holding a button
   at power-up; the firmware documents how. Clearing the key never clears
   the firmware.
-- A device without a key refuses `UPDATE` and `BOOTLOADER` with
-  `ERR auth_required` too: it must get a key first.
+- A device without a key refuses `UPDATE`, `BOOTLOADER` and `SET` of a
+  setting marked `auth=1` with `ERR auth_required` too: it must get a key
+  first.
 
-### 7.3 Later
+### 7.3 Settings and secrets
+
+- Anyone connected may read every setting. A device SHOULD mark with
+  `auth=1` each setting whose change could take the device from its owner
+  or cut every host off it, e.g. its radios.
+- A `secret` never leaves the device: not in `SETTINGS`, not in `L` lines,
+  error texts or mDNS. `empty=0` says only that one is stored.
+- On TCP the lines are not encrypted: anyone who sees the traffic on the
+  network reads them, and `hmac` proves who the host is but hides nothing.
+  So a host MUST NOT send a `SET` of a secret over TCP, and a device MUST
+  refuse one that comes over TCP with `ERR insecure_link`, so that a host
+  doing it fails at once instead of leaking secrets unnoticed.
+- A secret is set over a serial link, or over Bluetooth LE, whose link is
+  encrypted, with the limits of its pairing described above. Once TCP has
+  TLS (section 7.4), a device MAY take secrets over it.
+
+### 7.4 Later
 
 So that more can be added without a new major version:
 
