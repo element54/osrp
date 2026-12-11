@@ -178,12 +178,11 @@ and drops every other line unanswered; it sends ticks, log lines and events
 only on the active connection. So a host that restarted, or another host,
 can take over at once without waiting for the old connection to time out.
 
-A host that only looks for devices, or checks which device it reached,
-asks `INFO`, which disturbs no race. Before a `HELLO` without `resume=`, a
-host MUST ask `INFO` on that connection, and it MUST NOT take over a device
-that `INFO` reports as held (`held=1`, section 4.1) unless a person asks
-it to. So two hosts never pass a device back and
-forth on their own.
+A host that only looks for devices, or checks which device it reached, asks
+`INFO`, which disturbs no race. Before a `HELLO` without `resume=`, a host
+MUST ask `INFO` on that connection, and it MUST NOT take over a device that
+`INFO` reports as held (`held=1`, section 4.1) unless a person asks it to.
+So two hosts never pass a device back and forth on their own.
 
 A device MAY switch off its other transports while a session runs (e.g.
 its radios while a host is connected over USB) and switch them on again
@@ -613,13 +612,14 @@ configuration line.
   valid line from the host on the active connection (lines on others do not
   count, section 3), the device enters the safe state and keeps buffering
   events. The host chooses the watchdog time (`CFG WATCHDOG`) and SHOULD
-  treat a break shorter than it as harmless: the outputs never changed. The
-  watchdog runs while outputs are configured or the device has the
-  capability `halt`; the time without a line counts from the last valid
-  line, or from power-up, and reaching the watchdog time exactly counts.
-  The safe state has two parts, the outputs and the cars (only with
-  `halt`), each ended apart (below); the watchdog strikes only while one of
-  them is not in the safe state, and then puts both in it.
+  treat a break shorter than it as harmless if it resumes its session
+  (section 4.1): the outputs never changed. The watchdog runs while outputs
+  are configured or the device has the capability `halt`; the time without
+  a line counts from the last valid line, or from power-up, and reaching
+  the watchdog time exactly counts. The safe state has two parts, the
+  outputs and the cars (only with `halt`), each ended apart (below); the
+  watchdog strikes only while one of them is not in the safe state, and
+  then puts both in it.
 - **Safe state.** Every configured output is at its `safe` level (where a
   link holds it anyway, section 4.5). A device with the capability `halt`
   also stops every car, as `DRIVE halt` does, and turns its own start
@@ -627,28 +627,27 @@ configuration line.
   forgets the levels `OUT` asked for before: every output's wanted level
   becomes `safe`. The device enters it when the watchdog strikes, on every
   valid `HELLO` but a resume or one sent again (section 3), on `BYE`,
-  `RESTART` (section 4.8),
-  `UPDATE APPLY` and `BOOTLOADER` (section 8), and at power-up if it has a
-  stored configuration or the capability `halt`. Only the host ends it: its
-  first `OUT` answered `OK` for the outputs (also one that names only held
-  outputs) and its first `DRIVE` answered `OK` for the cars. Outputs
-  that `OUT` does not name stay at `safe` until an `OUT` names them. Until
-  then nothing else takes an output from its `safe` level: a configuration
-  that comes into force puts its outputs at `safe`, not `init`, and
-  `CFG CLEAR` does not end the safe state. The safe state holds also while
-  no output is configured, so a configuration that comes into force then
-  stays at `safe`. After a new session, or a session continued after a
-  break, the host MUST set the outputs again.
+  `RESTART` (section 4.8), `UPDATE APPLY` and `BOOTLOADER` (section 8), and
+  at power-up if it has a stored configuration or the capability `halt`.
+  Only the host ends it: its first `OUT` answered `OK` for the outputs
+  (also one that names only held outputs) and its first `DRIVE` answered
+  `OK` for the cars. Outputs that `OUT` does not name stay at `safe` until
+  an `OUT` names them. Until then nothing else takes an output from its
+  `safe` level: a configuration that comes into force puts its outputs at
+  `safe`, not `init`, and `CFG CLEAR` does not end the safe state. The safe
+  state holds also while no output is configured, so a configuration that
+  comes into force then stays at `safe`. After a new session, or a session
+  continued after a break, the host MUST set the outputs again.
 - **Reporting it.** Each time the device enters the safe state while one of
   its parts is not in it, with an output configured or the capability
   `halt`, it buffers the event `SAFE` with the time it entered it and the
   reason (a `HELLO` or `BYE` buffers it before its response, so `last`
   counts it, but it is sent only in a later session); one place in the
-  buffer is kept for it (section 4.4). On
-  `RESTART`, `UPDATE APPLY` and `BOOTLOADER` it buffers none, since the
-  restart empties the buffer; starting in the safe state at power-up, it
-  buffers `SAFE <time> power` first. `safe=`
-  in `HELLO` and `INFO` tells whether it is in the safe state now.
+  buffer is kept for it (section 4.4). On `RESTART`, `UPDATE APPLY` and
+  `BOOTLOADER` it buffers none, since the restart empties the buffer;
+  starting in the safe state at power-up, it buffers `SAFE <time> power`
+  first. `safe=` in `HELLO` and `INFO` tells whether it is in the safe
+  state now.
 - `TIME` answers `OK <time>`.
 
 ### 4.7 Bye
