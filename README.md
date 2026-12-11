@@ -103,7 +103,20 @@ causes (e.g. the `LINK released` events of `RELEASE`).
 | --- | --- |
 | **Serial** (USB CDC-ACM or UART) | UART at 115200 baud, 8N1, unless configured otherwise; USB CDC ignores the baud rate. OSRP has no USB vendor or product id of its own: the host opens the port it is told to and recognises the device by `HELLO`. The host SHOULD keep DTR and RTS deasserted, since many development boards restart when they change. Lines that are not OSRP (boot messages) are dropped by their format or checksum. |
 | **TCP** | Port 7350. One connection at a time: a new connection replaces the old one, so a host that restarted can connect at once. Devices announce themselves by mDNS (section 3.1). |
-| **Bluetooth LE** | Service `e851b854-500b-458e-b8c2-f2f49bc8574d`; characteristic to the device (write without response) `9c590e76-ae06-46bb-93cc-816239508219`, from the device (notify) `c8fb700f-9b9b-4979-a065-a26059653a9d`. Both carry a byte stream: lines are split into pieces of the negotiated MTU and joined again at `\n`. The device name starts with `OSRP`. The characteristics require an encrypted link: the device is paired (bonded) once. |
+| **Bluetooth LE** | A service with two characteristics that carry a byte stream, on an encrypted link with a bonded host (section 3.2). |
+
+A device serves one host at a time, whatever the transport. The newest
+connection takes over and ends the one before: a TCP connection when it is
+accepted, a Bluetooth LE connection when it begins (section 3.2), and on a
+serial link the first `HELLO`. While no host is connected, any valid line
+on a serial link takes the device. So a host that restarted, or another
+host, can take over at once without waiting for the old connection to time
+out.
+
+The device's advertised name, on every transport that has one, is
+`OSRP <name>` with the device's `name` (section 4.1), or `OSRP <uid>` while
+it has none. A host MUST NOT identify a device by this name, only by its
+`uid`.
 
 ### 3.1 Discovery by mDNS
 
@@ -113,8 +126,9 @@ it on the local network without an address typed in:
 
 - Service type `_osrp._tcp`, on the port it listens on (7350 unless
   configured otherwise).
-- Instance name: the device's `name` if it has one, else `OSRP <uid>`;
-  host name `osrp-<uid>.local` (uid in lower case).
+- Instance name: the advertised name (section 3), `OSRP <name>` or
+  `OSRP <uid>`, cut to 63 bytes at a UTF-8 character boundary; host name
+  `osrp-<uid>.local` (uid in lower case).
 - TXT record, with the same values as `HELLO`: `proto` (e.g. `1.0`), `uid`,
   `board`, `fw`, and `name` if set. Keys that a host does not know are
   ignored; a host MUST NOT rely on the TXT record alone, but checks `HELLO`
@@ -125,6 +139,45 @@ A host SHOULD browse for `_osrp._tcp` to offer the devices found, and
 SHOULD remember a device by its `uid`, not by its address, so that a new
 address from DHCP does no harm. mDNS stays in the local network; nothing
 reaches the internet.
+
+### 3.2 Bluetooth LE
+
+The device is a GATT server (peripheral) with the OSRP service and two
+characteristics:
+
+| | UUID |
+| --- | --- |
+| Service | `e851b854-500b-458e-b8c2-f2f49bc8574d` |
+| To the device (write without response) | `9c590e76-ae06-46bb-93cc-816239508219` |
+| From the device (notify) | `c8fb700f-9b9b-4979-a065-a26059653a9d` |
+
+- **Advertising.** The device MUST advertise the service UUID in its
+  advertising data, so that hosts can scan for it. The advertised name
+  (section 3) goes in the scan response, cut to 29 bytes at a UTF-8
+  character boundary.
+- **Byte stream.** Both characteristics carry a byte stream of lines. Each
+  write and each notification carries at most the negotiated ATT_MTU minus
+  3 bytes. Where a piece ends means nothing: a line may span several pieces
+  and a piece may hold several lines; the receiver joins the bytes and
+  splits them at `\n`.
+- **Encryption.** Both characteristics require an encrypted link, so the
+  host pairs with the device once and bonds. A host SHOULD subscribe to
+  notifications right after connecting, which starts pairing or encryption.
+- **When a connection begins.** A Bluetooth LE connection counts as an
+  OSRP connection (for taking over, section 3, and for repetition, section
+  2) once the host has subscribed to notifications on an encrypted link.
+  The device drops what is written before that. It SHOULD disconnect a link
+  that has not subscribed within 30 s, so that a stranger cannot keep the
+  device's only link busy.
+- **Pairing.** The device takes a new bond only while it has none, or
+  within a pairing window of at most 2 minutes opened by an action at the
+  device itself (e.g. a short press on a button). Bonds are cleared only at
+  the device (e.g. by holding a button); the firmware documents both. A
+  host whose bond the device has cleared must forget the device too.
+- **Finding a device.** Hosts find devices by scanning for the service
+  UUID and recognise them by the `uid` in `HELLO`. A device does not report
+  in `CAPS`, in its mDNS record or in `HELLO` that it speaks Bluetooth LE,
+  nor its Bluetooth address, which may change with Bluetooth privacy.
 
 ## 4. Session
 
@@ -398,6 +451,18 @@ local, TCP is meant for the local network only, and Bluetooth LE relies on
 its own pairing. **Changing the device's firmware does**, since otherwise
 anyone who reaches the device could replace it.
 
+Bluetooth LE pairing without a display or keys on the device ("Just
+Works") does not protect against an attacker in the middle while pairing,
+and with LE legacy pairing (devices without LE Secure Connections) not even
+against a listener: whoever records the pairing derives the keys, can read
+the traffic and can pose as the host.
+The pairing window (section 3.2) narrows this to the moments when someone
+opens it at the device; it does not remove it. Firmware stays protected by
+section 7.1, whose key is first set only over a serial link (section 7.2);
+a host SHOULD NOT send a new key over Bluetooth LE either. A device
+MAY ask for authentication over Bluetooth LE for more than firmware
+changes (section 7.3).
+
 ### 7.1 Authentication (`hmac`)
 
 A device with the capability `update` or `bootloader` MUST support the
@@ -427,8 +492,8 @@ R41 OK
 
 - `KEY set <64 hex digits>` sets the key. A device without a key takes it
   **only over a serial link** (USB or UART), which needs a cable at the
-  device. A device with a key takes a new one only in an authenticated
-  session.
+  device; TCP and Bluetooth LE are not serial links. A device with a key
+  takes a new one only in an authenticated session.
 - `KEY clear` removes it, in an authenticated session only.
 - A forgotten key is cleared on the device itself, e.g. by holding a button
   at power-up; the firmware documents how. Clearing the key never clears
