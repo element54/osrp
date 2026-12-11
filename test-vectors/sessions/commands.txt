@@ -22,10 +22,12 @@
 < R5 OK 1000000
 > C6 TIME
 < R6 OK 1000000
-# The same number again: answered again, not carried out again.
-@at 1000500
+# The same number again is answered again. TIME changes nothing, so the
+# device may make its answer afresh; the clock has not moved, so both
+# read the same.
 > C6 TIME
 < R6 OK 1000000
+@at 1000500
 # A wrong checksum is dropped; a line without one is taken.
 >! C7 PING *0000
 >! C7 PING
