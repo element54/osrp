@@ -1,0 +1,106 @@
+# Links (section 4.5): a switch (pin 5) already on as the configuration
+# comes into force holds its outputs at once; a button (pin 46) and the
+# switch on one output hold it while either does; RELEASE ends only the
+# button's latch, also while the button is still down; links to one output
+# must set the same level.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@level 5 L
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 5 pull=up debounce=0
+< R3 OK
+> C4 CFG IN 46 debounce=0
+< R4 OK
+> C5 CFG OUT 6 init=H safe=L
+< R5 OK
+> C6 CFG OUT 7 init=H safe=L
+< R6 OK
+> C7 CFG LINK 46 6 when=L set=L
+< R7 OK
+> C8 CFG LINK 5 6 when=L set=L mode=follow
+< R8 OK
+> C9 CFG LINK 5 7 when=L set=L mode=follow
+< R9 OK
+> C10 CFG WATCHDOG 0
+< R10 OK
+> C11 CFG END
+< R11 OK cfg=A054F23572EF07D0
+@out 6 L
+@out 7 L
+> C12 START from=1
+< R12 LEVEL 5 L
+< R12 LEVEL 46 H
+< R12 OK
+< E1 LINK 6 held 1000000
+< E2 LINK 7 held 1000000
+> A2
+# RELEASE does not end what a switch holds.
+> C13 RELEASE 6 7
+< R13 OK
+> C14 IO
+< R14 LEVEL 5 L
+< R14 LEVEL 6 L
+< R14 LEVEL 7 L
+< R14 LEVEL 46 H
+< R14 OK
+# The button too: output 6 is held already, so no LINK event.
+@edge 46 L 1100000
+< E3 IN 46 L 1100000
+> A3
+# The switch off: 7 is released, 6 stays held by the button.
+@edge 5 H 1200000
+< E4 IN 5 H 1200000
+< E5 LINK 7 released 1200000
+@out 6 L
+@out 7 H
+> A5
+> C15 OUT 6=H
+< R15 OK
+@out 6 L
+# RELEASE ends the latch although the button is still down.
+> C16 RELEASE 6
+< R16 OK
+< E6 LINK 6 released 1200000
+@out 6 H
+> A6
+# Down all along, the button holds nothing until it is pressed again.
+@edge 46 H 1300000
+< E7 IN 46 H 1300000
+@out 6 H
+@edge 46 L 1400000
+< E8 IN 46 L 1400000
+< E9 LINK 6 held 1400000
+@out 6 L
+> A9
+> C17 RELEASE 6
+< R17 OK
+< E10 LINK 6 released 1400000
+@out 6 H
+> A10
+# Links to one output with different set levels are refused.
+> C18 CFG BEGIN
+< R18 OK
+> C19 CFG IN 5 pull=up debounce=0
+< R19 OK
+> C20 CFG IN 46 debounce=0
+< R20 OK
+> C21 CFG OUT 6 init=H safe=L
+< R21 OK
+> C22 CFG LINK 46 6 when=L set=L
+< R22 OK
+> C23 CFG LINK 5 6 when=L set=H mode=follow
+< R23 OK
+> C24 CFG END
+< R24 ERR bad_args
+@out 6 H
