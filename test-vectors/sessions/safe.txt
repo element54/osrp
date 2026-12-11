@@ -1,8 +1,9 @@
 # The safe state (section 4.6): the watchdog's limits; a line with a wrong
 # checksum does not feed it; in the safe state an output released by a
 # link or by RELEASE, and a configuration that comes into force, stay at
-# safe; only OUT ends it, for every output; BYE enters it without SAFE,
-# and a device already safe reports no SAFE.
+# safe; only OUT ends it, and outputs it does not name stay safe; BYE
+# enters it too, each time with a SAFE event and its reason, but a device
+# already safe reports no SAFE.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -14,7 +15,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG WATCHDOG 1499
@@ -54,7 +55,7 @@
 @at 2999999
 @out 6 H
 @at 3000000
-< E1 SAFE 3000000
+< E1 SAFE 3000000 watchdog
 @out 6 L
 @out 7 L
 > A1
@@ -107,19 +108,21 @@
 < R27 OK
 @out 6 H
 @out 7 L
-# BYE enters the safe state without an event, and the watchdog finds the
-# device safe already: no SAFE either.
+# BYE enters the safe state, with an event; the watchdog then finds the
+# device safe already: no SAFE.
 > C28 BYE
 < R28 OK
 @out 6 L
 @out 7 L
 @at 6000000
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=86E6ECABCD7244F6 last=9 conn=2
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=86E6ECABCD7244F6 last=10 conn=2 session=5E55000000000002 safe=1
 > C2 START from=10
 < R2 LEVEL 5 H
 < R2 LEVEL 46 H
 < R2 OK
+< E10 SAFE 3400000 bye
+> A10
 > C3 OUT 6=L 7=H
 < R3 OK
 @out 6 L
@@ -127,7 +130,7 @@
 # Out of the safe state, the watchdog strikes again.
 @at 7999999
 @at 8000000
-< E10 SAFE 8000000
+< E11 SAFE 8000000 watchdog
 @out 6 L
 @out 7 L
-> A10
+> A11

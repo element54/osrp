@@ -92,7 +92,6 @@ another length, MUST be dropped.
   is `bad_args`; one the device does not have, `no_such_pin`.
 - *Hex* digits the device sends are upper case; for those a host sends
   (keys, hashes, proofs) a device MUST take either case.
-- `fw` and `board` are tokens of at most 32 bytes.
 
 **Compatibility.** Unknown `key=value` fields after a line's arguments MUST
 be ignored, except in configuration lines (section 4.3). Arguments are
@@ -132,7 +131,8 @@ causes (e.g. the `LINK released` events of `RELEASE`).
 major version the device does not speak), `no_such_pin`,
 `pin_cannot` (the pin cannot do that), `pin_in_use`, `not_configured`,
 `busy` (not now, e.g. `AUTH` right after a failed proof, section 7.1),
-`too_long`, `storage`, `update_failed`, `no_such_setting`,
+`too_long`, `storage`, `update_failed`, `no_such_setting`, `no_session`
+(section 4.1),
 `insecure_link` (not on this transport, sections 7.2 and 7.3), `internal`.
 
 ## 3. Transports
@@ -149,7 +149,10 @@ the *active* connection. A connection becomes active with a valid `HELLO`
 *takes over*: the device ends the connection before (it closes a TCP
 connection and disconnects a Bluetooth LE link; a serial link stays open
 but is no longer active) and enters the safe state, until the new host
-ends it (section 4.6). A connection is no longer active either after
+ends it (section 4.6). A `HELLO` that resumes the device's session
+(`resume=`, section 4.1) ends the connection before in the same way but
+does not take over: the outputs and the cars stay as they are. A
+connection is no longer active either after
 `BYE` or when it breaks. On a connection that is not active, the device
 answers only `HELLO` and `INFO` and drops every other line unanswered; it
 sends ticks, log lines and events only on the active connection. So a host
@@ -157,11 +160,11 @@ that restarted, or another host, can take over at once without waiting for
 the old connection to time out.
 
 A host that only looks for devices, or checks which device it reached,
-asks `INFO`, which disturbs no race. A host MUST NOT take over a device
-that `INFO` reports as held (`held=1`) unless a person asks it to, or
-`INFO` shows the `conn` of the host's own last `HELLO`, so that it held the
-device itself until a break and continues where it was (section 4.4); so
-two hosts never pass a device back and forth on their own.
+asks `INFO`, which disturbs no race. Before a `HELLO` on a connection that
+is not active, a host MUST ask `INFO`, unless it resumes its own session;
+it MUST NOT take over a device that `INFO` reports as held (`held=1`)
+unless a person asks it to. So two hosts never pass a device back and
+forth on their own.
 
 A device MAY switch off its other transports while a session runs (e.g.
 its radios while a host is connected over USB) and switch them on again
@@ -252,12 +255,13 @@ characteristics:
 
 ### 4.1 Hello
 
-The host opens every session with `HELLO` and the highest major version it
-speaks. A valid `HELLO`, one the device answers `OK`, makes its connection
+The host opens every session with `HELLO <major> [resume=<session>]`,
+with the highest major version it speaks. A valid `HELLO`, one the device answers `OK`, makes its connection
 the active one (section 3) and begins it afresh, on every transport: it
 ends any session under way (no events until the next `START`) and drops
 the last command kept for repetition (section 2), what `CFG` and `SET`
-collect (sections 4.3 and 4.8) and a nonce given (section 7.1). On a
+collect (sections 4.3 and 4.8), a nonce given (section 7.1) and an update
+under way (section 8). On a
 serial link, where the device cannot tell one host program from the next,
 this is the only beginning a connection has. The device MUST NOT send
 events before `START`; it MAY send `T` and `L` lines at any time on the
@@ -265,19 +269,21 @@ active connection.
 
 ```
 C1 HELLO 1
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 conn=1 auth=hmac
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=1 conn=1 session=3B9F0C21D4E87A65 safe=1 auth=hmac
 ```
 
 | Field | Meaning |
 | --- | --- |
 | `proto` | The device's protocol version, `major.minor`. A device that does not speak the host's major answers `ERR unsupported proto=<its version>`. |
-| `fw`, `board` | Firmware version and board, for people. |
+| `fw`, `board` | Firmware version and board, for people: tokens of at most 20 bytes. |
 | `uid` | A fixed id of this device (e.g. from the chip): 2–16 upper-case hex digits, an even number of them. |
 | `name` | A name people gave it (`NAME`, below), else empty. |
 | `boot` | A random id of this start of the device, 8 upper-case hex digits. A changed `boot` means the device restarted: its clock and buffer are new. |
 | `cfg` | The configuration in force (section 4.3): 16 upper-case hex digits, or `none`. |
 | `last` | The last event sequence number given. |
-| `conn` | The number of this connection: each valid `HELLO` since the device started counts one up, from 1, but a `HELLO` sent again (the same number right after a `HELLO` on the same connection) counts none. A host whose `conn` went up by more than one since its own `HELLO` before knows that another host greeted the device in between (section 4.4). |
+| `conn` | The number of valid `HELLO`s since the device started, from 1 (after 2³²−1 comes 1 again); a `HELLO` sent again (the same number right after a `HELLO` on the same connection) counts none. A host whose `conn` went up by more than one since its own `HELLO` before knows that another host greeted the device in between. |
+| `session` | A random id of the session this `HELLO` begins, 16 upper-case hex digits, new with every valid `HELLO` but one sent again. `BYE` and a restart end it. The host keeps it to resume (below). |
+| `safe` | `1` while the device is in the safe state (section 4.6), for every part of it, else `0`. |
 | `auth` | The authentication methods the device offers, e.g. `hmac` (section 7); missing for none. |
 
 The device sends the fields in the order of this table.
@@ -287,8 +293,17 @@ changes nothing:
 
 ```
 C1 INFO
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 conn=1 held=1
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 conn=1 safe=0 held=1
 ```
+
+**Resuming.** `HELLO 1 resume=<session>` continues the host's own
+session, on the same connection or a new one, e.g. after a TCP or
+Bluetooth LE connection broke before the device noticed. If `session` is
+the device's session now, the `HELLO` is valid and makes its connection
+the active one without taking over (section 3): the outputs and the cars
+stay as they are. Otherwise the device answers `ERR no_session` and
+changes nothing: another host greeted the device meanwhile, or it got
+`BYE` or restarted. A `HELLO` sent again is not checked again.
 
 Its fields, in this order, mean what they mean in `HELLO` (`conn` is that
 of the last valid `HELLO`, `0` before any); `held` is `1` while a host
@@ -296,7 +311,8 @@ holds the device (a connection is active and its last valid line came less
 than 2 s ago), else `0`.
 
 `NAME "<name>"` (capability `persist`) gives the device a name and stores
-it: at most 32 bytes of UTF-8, `NAME ""` for none. It answers `OK`,
+it: at most 32 bytes of UTF-8, without `"`, `\` and control characters
+(else `bad_args`), `NAME ""` for none. It answers `OK`,
 `ERR too_long` for a longer name, or `ERR storage` if storing fails. The
 advertised name (section 3) follows it.
 
@@ -405,13 +421,13 @@ MAY skip sending it.
 ### 4.4 Events
 
 ```
-C10 START from=1
+C10 START from=2
 R10 LEVEL 4 H
 R10 LEVEL 46 H
 R10 OK
-E1 IN 4 L 18350211
-E2 IN 4 H 18352874
-A2
+E2 IN 4 L 18350211
+E3 IN 4 H 18352874
+A3
 ```
 
 - `START from=<s>`: start sending events, the first being number `s`. The
@@ -439,9 +455,11 @@ A2
   configuration that comes into force.
 - `LOST <count> <time>`: `count` events were dropped because the buffer
   was full (below); `time` is when the device buffered this event.
-- `SAFE <time>`: the watchdog put the device in the safe state (section
-  4.6), e.g. cut the track power. Buffered like every event, so a
-  host that continues the session after a break learns when it happened.
+- `SAFE <time> <reason>`: the device entered the safe state (section 4.6),
+  e.g. cut the track power, because of `reason`: `watchdog`, `takeover`
+  (section 3), `bye` (section 4.7) or `power` (it started so). Buffered
+  like every event, so a host that continues the session after a break
+  learns when and why it happened.
 - `SETTING <key> <time>`: the setting `key` changed at the device other
   than by `SET END` (section 4.8).
 
@@ -473,11 +491,13 @@ time of the false start).
   come 1 s later, it asks again. It acknowledges events it does not know
   and otherwise ignores them.
 
-After a break, a host continues its session only if `HELLO` shows the
-`boot` and `cfg` of the session, a `last` not below the last event it took
-in, and a `conn` one up from its own `HELLO` before, so that no other host
-greeted the device in between. Otherwise it MUST NOT continue the session:
-it starts a new one or ends the connection.
+After a break, a host continues its session only with
+`HELLO 1 resume=<session>` (section 4.1), and only if the device answers `OK` with
+the `boot` and `cfg` of the session and a `last` not below the last event
+the host took in. Otherwise it MUST NOT continue the session: it starts a
+new one or ends the connection. A host that continues MUST
+take in every event up to that `last` before it sends `OUT` or `DRIVE`,
+so that it knows of every `SAFE` and every input that changed meanwhile.
 
 ### 4.5 Outputs
 
@@ -542,17 +562,16 @@ configuration line.
   whose response is `OK <time>`; while it waits for a response, the command
   again with its number, section 2). After the watchdog time without a
   valid line from the host on the active connection (lines on others do not
-  count, section 3), the device enters the safe state, reports it with the
-  event `SAFE` and keeps buffering events. The host chooses the watchdog
+  count, section 3), the device enters the safe state and keeps buffering
+  events. The host chooses the watchdog
   time (`CFG WATCHDOG`) and SHOULD treat a break shorter than it as
   harmless: the outputs never changed. The watchdog runs while outputs are
   configured or the device has the capability `halt`; the time without a
   line counts from the last valid line, or from power-up, and reaching the
-  watchdog time exactly counts. The time of `SAFE` is when the device
-  entered the safe state. The safe state has two parts, the outputs and the
-  cars (only with `halt`), each ended apart (below); the watchdog strikes,
-  and reports `SAFE`, only while one of them is not in the safe state, and
-  then puts both in it.
+  watchdog time exactly counts. The safe state has two parts, the outputs
+  and the cars (only with `halt`), each ended apart (below); the watchdog
+  strikes only while one of them is not in the safe state, and then puts
+  both in it.
 - **Safe state.** Every configured output is at its `safe` level (where a
   link holds it anyway, section 4.5). A device with the capability `halt`
   also stops every car, as `DRIVE halt` does, and turns its own start
@@ -561,17 +580,22 @@ configuration line.
   becomes `safe`. The device enters it when the watchdog strikes, when
   another host takes over (section 3), on `BYE`, `RESTART` (section 4.8),
   `UPDATE APPLY` and `BOOTLOADER` (section 8), and at power-up if it has a
-  stored configuration or the capability `halt`. Only the host ends it:
-  its first `OUT` for the outputs and its first `DRIVE` for the cars.
-  Outputs that `OUT` does not name stay at `safe` until an `OUT` names
-  them. Until then nothing else takes an output from its `safe` level: a
-  configuration that comes into force puts its outputs at `safe`, not
-  `init`, and `CFG CLEAR` does not end the safe state. After a new
-  session, or a session continued after a break, the host MUST set the
-  outputs again. A
+  stored configuration or the capability `halt`. Only the host ends it: its
+  first `OUT` for the outputs and its first `DRIVE` for the cars. Outputs
+  that `OUT` does not name stay at `safe` until an `OUT` names them. Until
+  then nothing else takes an output from its `safe` level: a configuration
+  that comes into force puts its outputs at `safe`, not `init`, and
+  `CFG CLEAR` does not end the safe state. After a new session, or a
+  session continued after a break, the host MUST set the outputs again. A
   `HELLO` that does not take over (on the active connection, or while none
-  is active) leaves the outputs as they are until the watchdog strikes, so
-  a host MUST NOT take them for safe after its `HELLO`.
+  is active) leaves the outputs as they are; `safe=` in its response tells
+  whether they are safe.
+- **Reporting it.** Each time the device enters the safe state while one of
+  its parts is not in it, with an output configured or the capability
+  `halt`, it buffers the event `SAFE` with the time it entered it and the
+  reason; one place in the buffer is kept for it (section 4.4). Starting in
+  the safe state at power-up, it buffers `SAFE <time> power` first. `safe=`
+  in `HELLO` and `INFO` tells whether it is in the safe state now.
 - `TIME` answers `OK <time>`.
 
 ### 4.7 Bye
@@ -898,6 +922,10 @@ R41 OK
   error texts or mDNS. `empty=0` says only that one is stored.
 - On TCP the lines are not encrypted: anyone who sees the traffic on the
   network reads them, and `hmac` proves who the host is but hides nothing.
+  So does the `session` of `HELLO`: whoever reads it can resume the
+  session in the host's place, taking the device over without the safe
+  state. As for everything on TCP, this is accepted for 1.0; anyone on
+  the local network can stop or start the track anyway.
   So a host MUST NOT send a `SET` of a secret over TCP, and a device MUST
   refuse one that comes over TCP with `ERR insecure_link`, so that a host
   doing it fails at once instead of leaking secrets unnoticed.
@@ -981,7 +1009,7 @@ the offset and drift of every clock.
 
 ```
 C1 HELLO 1
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 conn=1
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 conn=1 session=8C04E2F7A1B35D96 safe=0
 C2 CAPS
 R2 CAP io
 R2 OK

@@ -15,7 +15,7 @@
 > C2 HELLO
 < R2 ERR bad_args
 > C3 HELLO 1
-< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C4 FLY
 < R4 ERR unknown_command
 > C5 PING
@@ -46,6 +46,6 @@
 # answered. HELLO begins it afresh, with no last command.
 > C11 TIME
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1
 > C10 TIME
 < R10 OK 1000500

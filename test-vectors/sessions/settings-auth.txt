@@ -20,7 +20,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 auth=hmac
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0 auth=hmac
 # Without a key nothing can be proved.
 > C2 SET BEGIN
 < R2 OK
@@ -106,7 +106,7 @@
 > C32 AUTH hmac
 < R32 OK nonce=6A1F0E93C27B58D4E0B3A9C1F5D2874E
 > C33 HELLO 1
-< R33 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 auth=hmac
+< R33 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=0 auth=hmac
 > C34 SET BEGIN
 < R34 OK
 > C35 SET radios=ble

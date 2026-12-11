@@ -21,6 +21,13 @@ sends and takes in. The specification decides; these files only show it.
 Lines after `>`, `<` and `<-` are written without their checksum; the one
 who sends them adds it. They are compared as read (section 2): kind, number
 and fields, quoted strings unquoted. So `name=` and `name=""` are the same.
+The text an `ERR` line may carry after its code is not compared.
+
+The `session=` of a `HELLO` response is random (section 4.1), so the file's
+value stands for the device's: a device test checks that it is 16
+upper-case hex digits, new where the file's value is new and the same
+where the file's is the same, and puts the device's value wherever the
+file uses its value later (`resume=`); a host test sends the file's.
 Every line a host or device sends MUST carry a correct checksum.
 
 ## Directives
@@ -36,7 +43,7 @@ Every line a host or device sends MUST carry a correct checksum.
 | `@level <pin> H\|L` | The pin reads this level from now on, as if it changed at the clock's time. Every pin reads `H` unless set. | — |
 | `@at <µs>` | The device clock moves to `<µs>` (never back) and the device does what is due then. | The device clock moves to `<µs>`. |
 | `@edge <pin> H\|L <µs>` | The clock moves to `<µs>` and the pin changes to that level then. | The clock moves to `<µs>`. |
-| `@power-on` | The device powers up at the clock's time. | — |
+| `@power-on` | The device powers up at the clock's time; its clock reads that time then, so a file can start the clock where it likes. | — |
 | `@restart boot=<hex>` | The device loses power and powers up again with this `boot`, or, after it answered `RESTART`, restarts so; what it stored stays. The clock starts again at 0. | The clock starts again at 0. |
 | `@connect [tcp\|ble] [<name>]` | A host connects: over TCP, over Bluetooth LE (bonded, subscribed on an encrypted link), else over a serial link. The connection has this name, else `main`; the `>` and `<` lines after it are on it. | The host gets a working connection (again). |
 | `@use <name>` | The `>` and `<` lines after it are on this connection, which is still open. | — |
@@ -80,7 +87,7 @@ within the specification, so the test allows them:
   `PINS` sent again are answered as the file answered them last. `INFO`
   is answered whenever it comes, with `held=0` and the other fields as
   the file's last `HELLO` response before it gave them (before any, from
-  `@device`, with `proto=1.0`, an empty name and `conn=0`).
+  `@device`, with `proto=1.0`, an empty name, `conn=0` and `safe=0`).
 - **Configuration.** Between `CFG BEGIN` and `CFG END` the host may send
   the file's lines in any order. The test then answers `CFG END` with the
   `cfg` of the lines as the host sent them (section 4.3), and puts it in

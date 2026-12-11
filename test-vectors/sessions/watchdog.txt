@@ -1,5 +1,5 @@
 # Without a line from the host for the watchdog time, the outputs go to
-# their safe level, reported as SAFE; the next OUT ends it (section 4.6).
+# their safe level, reported as SAFE watchdog; the next OUT ends it (section 4.6).
 @for device host
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -11,7 +11,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C2 CAPS
 < R2 CAP io
 < R2 OK
@@ -45,7 +45,7 @@
 @at 2999999
 @out 6 H
 @at 3000000
-< E1 SAFE 3000000
+< E1 SAFE 3000000 watchdog
 @out 6 L
 @out 7 L
 > A1
