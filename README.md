@@ -37,13 +37,20 @@ A line is ASCII text ending in `\n` (a `\r` before it is ignored), at most
 255 bytes long without the line end. Text in double quotes MAY be UTF-8.
 
 ```
-<kind>[<number>] <WORD> [arguments …] [key=value …] [*<CRC>]
+C<n> <WORD> [<argument> …] [<key>=<value> …] [*<CRC>]
+R<n> <WORD> [<argument> …] [<key>=<value> …] [*<CRC>]
+E<s> <WORD> [<argument> …] [<key>=<value> …] [*<CRC>]
+A<s> [*<CRC>]
+N<s> [*<CRC>]
+T <time> [*<CRC>]
+L <level> "<text>" [*<CRC>]
 ```
 
 Fields are separated by one space. A field is a token (printable ASCII but
 space, `"` and `*`), a quoted string (`"…"`, with `\"` and `\\` as the only
 escapes), or a token ending in `=` followed at once by a quoted string
-(`name="Basement"`, which reads as `name=Basement`).
+(`name="Basement"`, which reads as `name=Basement`; `name=` and `name=""`
+read the same).
 
 | Kind | Direction | Meaning |
 | --- | --- | --- |
@@ -70,16 +77,19 @@ checksum MUST be dropped.
   extend it.
 - *Pins* are numbered 1–128. The device chooses the numbers and gives each
   pin a label for people (e.g. `GPIO4`, `D22`). On an ESP32 the pin number
-  SHOULD be the GPIO number. Pins that are not the chip's own, e.g. the
-  outputs of an I/O expander, take numbers that none of the chip's pins
-  has.
+  SHOULD be the GPIO number (GPIO0, which has none, takes a number that no
+  other pin has; its label still says `GPIO0`). Pins that are not the
+  chip's own, e.g. the outputs of an I/O expander, take numbers that none
+  of the chip's pins has.
 - *Levels* are `H` and `L`, the electrical level. Which level means "active"
   is the host's configuration.
 
-**Compatibility.** Unknown `key=value` fields MUST be ignored. An unknown
-command MUST be answered with `ERR unknown_command`. A host MUST acknowledge
-unknown events and otherwise ignore them. Within one major version, minor
-versions only add.
+**Compatibility.** Unknown `key=value` fields after a line's arguments MUST
+be ignored. Arguments are never ignored, even where they look like
+`key=value` (`OUT 5=H`, `SET brightness=80`, Base64 ending in `=`). An
+unknown command MUST be answered with `ERR unknown_command`. A host MUST
+acknowledge unknown events and otherwise ignore them. Within one major
+version, minor versions only add.
 
 **Repetition.** Commands set states rather than toggle them, so repeating one
 is harmless. A host that gets no final response within 1 s MAY send the same
@@ -93,7 +103,8 @@ with no last command.
 causes (e.g. the `LINK released` events of `RELEASE`).
 
 **Error codes:** `auth_required`, `auth_failed`, `bad_args`,
-`unknown_command`, `unsupported` (capability missing), `no_such_pin`,
+`unknown_command`, `unsupported` (a capability missing, or in `HELLO` a
+major version the device does not speak), `no_such_pin`,
 `pin_cannot` (the pin cannot do that), `pin_in_use`, `not_configured`,
 `busy`, `too_long`, `storage`, `update_failed`, `no_such_setting`,
 `insecure_link` (not on this transport, section 7.3), `internal`.
@@ -181,7 +192,8 @@ characteristics:
   within a pairing window of at most 2 minutes opened by an action at the
   device itself (e.g. a short press on a button). Bonds are cleared only at
   the device (e.g. by holding a button); the firmware documents both. A
-  host whose bond the device has cleared must forget the device too.
+  host whose bond the device has cleared has to remove its own bond too
+  before it can pair again.
 - **Finding a device.** Hosts find devices by scanning for the service
   UUID and recognise them by the `uid` in `HELLO`. A device does not report
   in `CAPS`, in its mDNS record or in `HELLO` that it speaks Bluetooth LE,
@@ -198,7 +210,7 @@ connection: no events until the next `START`.
 
 ```
 C1 HELLO 1
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=9A3E last=0
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=1F07 last=0 auth=hmac
 ```
 
 | Field | Meaning |
@@ -212,12 +224,18 @@ R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D
 | `last` | The last event sequence number given. |
 | `auth` | The authentication methods the device offers, e.g. `hmac` (section 7); missing for none. |
 
+`NAME "<name>"` (capability `persist`) gives the device a name and stores
+it: at most 32 bytes of UTF-8, `NAME ""` for none. It answers `OK`,
+`ERR too_long` for a longer name, or `ERR storage` if storing fails. The
+advertised name (section 3) follows it.
+
 ### 4.2 Capabilities and pins
 
 ```
 C2 CAPS
 R2 CAP io
 R2 CAP persist
+R2 CAP settings
 R2 OK
 C3 PINS
 R3 PIN 4 GPIO4 in,out,pullup,pulldown
@@ -249,12 +267,17 @@ wrong, the configuration before stays in force:
 
 ```
 C4 CFG BEGIN
+R4 OK
 C5 CFG IN 4 pull=up debounce=500
-C6 CFG IN 46 pull=up debounce=20000
+R5 OK
+C6 CFG IN 46 debounce=20000
+R6 OK
 C7 CFG OUT 5 init=H safe=L
+R7 OK
 C8 CFG WATCHDOG 2000
+R8 OK
 C9 CFG END save=1
-R9 OK cfg=87E4
+R9 OK cfg=1F07
 ```
 
 - `CFG IN <pin> [pull=up|down|none] [debounce=<µs>]`: an input. Default
@@ -270,8 +293,8 @@ R9 OK cfg=87E4
 - `CFG WATCHDOG <ms>`: how long without a line from the host before the safe
   state (section 4.6); `0` turns it off. Default 2000.
 - `CFG END [save=1]`: puts it in force. With `save=1` (capability `persist`)
-  the device also stores it and uses it after power-up, outputs at `safe`
-  until a host connects.
+  the device also stores it and uses it after power-up, starting in the
+  safe state (section 4.6).
 - `CFG CLEAR`: no configuration; every pin floats.
 
 `cfg` is the CRC-16 (as in section 2) over the configuration lines between
@@ -311,7 +334,7 @@ A2
   event comes before the `LINK` events it causes, these in the order of
   the links in the configuration.
 - `LOST <count> <time>`: the buffer overflowed; `count` events were
-  dropped. The device enters it once the buffer has room again; `time` is
+  dropped. The device buffers it once the buffer has room again; `time` is
   then.
 - `SAFE <time>`: the watchdog switched the outputs to the safe state
   (section 4.6), e.g. cut the track power. Buffered like every event, so a
@@ -339,11 +362,12 @@ connection.
 ### 4.5 Outputs
 
 ```
-C11 OUT 5=H 6=L
+C11 OUT 5=H
 R11 OK
 C12 IO
 R12 LEVEL 4 H
 R12 LEVEL 5 H
+R12 LEVEL 46 H
 R12 OK
 ```
 
@@ -523,7 +547,7 @@ a button, a reset at the device or the firmware's own logic, or by another
 host. A host SHOULD read `SETTINGS` again after every `HELLO`, before it
 shows or changes them, and not keep them from an earlier session.
 
-When a stored value changes other than by `SET END`, the device enters the
+When a stored value changes other than by `SET END`, the device buffers the
 event `SETTING <key> <time>` (section 4.4), one for each setting that
 changed, in the order `SETTINGS` lists them; `time` is when the change was
 made, on the device clock. The event has no value, so a secret never shows
@@ -551,18 +575,27 @@ digital cars send) or bridges to a digital central unit. It reports cars at
 sensors instead of levels:
 
 ```
-C20 CFG SENSOR 1 pin=4
+C20 CFG BEGIN
+R20 OK
+C21 CFG SENSOR 1 pin=4
+R21 OK
+C22 CFG END
+R22 OK cfg=8ACE
 E40 CAR 1 3 18350211
-C21 DRIVE halt
-C22 DRIVE free
-C23 LIGHTS start
+C23 DRIVE halt
+R23 OK
+C24 DRIVE free
+R24 OK
+C25 LIGHTS start
+R25 OK
 E41 LIGHTS 1 20000000
 E46 GO 25731400
 E47 FALSESTART 2 25100000
 ```
 
-- `CFG SENSOR <sensor> [pin=<pin>]`: a sensor with number `sensor`, on a pin
-  if the device recognises cars itself.
+- `CFG SENSOR <sensor> [pin=<pin>]`: a configuration line (section 4.3)
+  for a sensor with number `sensor`, on a pin if the device recognises cars
+  itself.
 - `CAR <sensor> <car> <time>`: car `car` passed sensor `sensor`.
 - `DRIVE free|halt|countdown` (`halt`): let every car drive, stop them all,
   or hold them for the start lights.
@@ -575,19 +608,23 @@ and finish, timing point, refuel zone, speed trap).
 
 ## 6. Capabilities
 
-Every device MUST support `HELLO`, `CAPS`, `START`, `PING`, `TIME`, `BYE`,
-acknowledgement and sending again, and ticks.
+Every device MUST support `HELLO`, `CAPS`, `START` (with its `LEVEL`
+lines), `PING`, `TIME`, `BYE`, acknowledgement and sending again (`A`, `N`,
+the event `LOST`), ticks and log lines (`T`, `L`).
 
 | Capability | Meaning | Lines |
 | --- | --- | --- |
-| `io` | configurable inputs and outputs (analog tracks: sensors, relays, buttons, lamps), with links between them | `PINS`, `CFG IN/OUT/LINK/WATCHDOG/CLEAR`, `IN`, `LINK`, `OUT`, `RELEASE`, `IO` |
+| `io` | configurable inputs and outputs (analog tracks: sensors, relays, buttons, lamps), with links between them | `PINS`, `CFG BEGIN/END/CLEAR`, `CFG IN/OUT/LINK/WATCHDOG`, `IN`, `LINK`, `SAFE`, `OUT`, `RELEASE`, `IO` |
 | `persist` | stores its configuration and name | `CFG END save=1`, `NAME "…"` |
 | `update` | firmware update over the connection (section 8), authenticated; `max=<bytes>` | `UPDATE …`, `AUTH`, `KEY` |
 | `bootloader` | restarts into its maker's bootloader, authenticated | `BOOTLOADER`, `AUTH`, `KEY` |
-| `cars` | recognises car ids at sensors; `max=<highest id>` | `CFG SENSOR`, `CAR` |
+| `cars` | recognises car ids at sensors; `max=<highest id>` | `PINS`, `CFG BEGIN/END/CLEAR`, `CFG SENSOR`, `CAR` |
 | `halt` | stops and releases every car at once | `DRIVE` |
 | `lights` | runs start lights of its own | `LIGHTS`, `GO`, `FALSESTART` |
 | `settings` | settings the device describes and the host changes (section 4.8); `volatile=1` if they are not kept across restarts | `SETTINGS`, `SET`, `RESTART`, `SETTING` (event); `AUTH`, `KEY` with a setting marked `auth=1` |
+
+A device without `io` and `cars` has no configuration: it reports `cfg`
+as for none.
 
 Reserved for later versions: `car_settings` (speed, brake and fuel per car),
 `telemetry` (throttle values, not buffered), `sync_out`/`sync_in` (section
@@ -675,7 +712,8 @@ So that more can be added without a new major version:
 
 - `HELLO` is always answered. A device MAY list further methods in `auth=`
   and MAY ask for authentication for more commands (e.g. every command but
-  `BYE`, with no events until then), answering them `ERR auth_required`.
+  `HELLO`, `AUTH` and `BYE`, with no events until then), answering them
+  `ERR auth_required`.
 - TLS for TCP would wrap the stream before the first line; the lines stay
   the same.
 - Signed firmware images (checked by the device against a public key it
@@ -736,11 +774,17 @@ R3 PIN 6 GPIO6 in,out,pullup,pulldown
 R3 PIN 7 GPIO7 in,out,pullup,pulldown
 R3 OK
 C4 CFG BEGIN
+R4 OK
 C5 CFG IN 4 pull=up debounce=500
+R5 OK
 C6 CFG IN 5 pull=up debounce=500
+R6 OK
 C7 CFG OUT 6 init=H safe=L
+R7 OK
 C8 CFG OUT 7 init=H safe=L
+R8 OK
 C9 CFG WATCHDOG 2000
+R9 OK
 C10 CFG END
 R10 OK cfg=7196
 C11 START from=1
