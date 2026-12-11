@@ -70,7 +70,10 @@ within the specification, so the test allows them:
   the host's to send when it wants: the test answers them whenever they
   come (`OK <clock>` to `PING` and `TIME`, `OK` to the others) and skips
   such commands of the file together with their responses. `CAPS` and
-  `PINS` sent again are answered as the file answered them last.
+  `PINS` sent again are answered as the file answered them last. `INFO`
+  is answered whenever it comes, with `held=0` and the other fields as
+  the file's last `HELLO` response before it gave them (before any, from
+  `@device`, with an empty name).
 - **Configuration.** Between `CFG BEGIN` and `CFG END` the host may send
   the file's lines in any order. The test then answers `CFG END` with the
   `cfg` of the lines as the host sent them (section 4.3), and puts it in

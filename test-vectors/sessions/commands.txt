@@ -11,11 +11,11 @@
 @power-on
 @connect
 > C1 HELLO 2
-< R1 ERR unsupported
+< R1 ERR unsupported proto=1.0
 > C2 HELLO
 < R2 ERR bad_args
 > C3 HELLO 1
-< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
 > C4 FLY
 < R4 ERR unknown_command
 > C5 PING
@@ -40,6 +40,10 @@
 < R10 OK
 @disconnect
 @connect
-# A new connection has no last command.
+# After BYE the connection is not active: only HELLO and INFO are
+# answered. HELLO begins it afresh, with no last command.
+> C11 TIME
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2
 > C10 TIME
 < R10 OK 1000500
