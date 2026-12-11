@@ -547,21 +547,23 @@ fixes no settings; the keys below (`radios`, `wifi_ssid`, …) are examples.
 ```
 C13 SETTINGS
 R13 SETTING radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
-R13 SETTING wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
-R13 SETTING wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+R13 SETTING wifi_ssid text max=32 value="Basement" auth=1 restart=1 group="Radio" label="Wi-Fi network"
+R13 SETTING wifi_password secret max=63 empty=1 auth=1 restart=1 group="Radio" label="Wi-Fi password"
 R13 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
 R13 SETTING led_mode enum values=off,steady,blink value=steady label="Status LED"
 R13 OK
-C14 SET BEGIN
-R14 OK
-C15 SET brightness=80
+C14 AUTH hmac
+R14 OK nonce=9F3C51A2E07B44D1C8A6F2B0915E3D7A
+C15 SET BEGIN
 R15 OK
-C16 SET wifi_ssid="Track 2"
+C16 SET brightness=80
 R16 OK
-C17 SET END
-R17 OK restart=1
-C18 RESTART
-R18 OK
+C17 SET wifi_ssid="Track 2"
+R17 OK
+C18 SET END proof=…
+R18 OK restart=1
+C19 RESTART
+R19 OK
 ```
 
 **Listing.** `SETTINGS [<key>]` gives every setting, or only the one named
@@ -575,13 +577,13 @@ takes:
 | Type | Fields | Value |
 | --- | --- | --- |
 | `bool` | | `0` or `1`. |
-| `int` | `min`, `max`, `step` (default 1), `unit` (optional token, e.g. `ms`, `%`) | A whole number from −2³¹ to 2³¹−1, from `min` to `max`, `min` plus a whole multiple of `step`. |
+| `int` | `min`, `max`, `step` (default 1, at least 1), `unit` (optional token, e.g. `ms`, `%`) | A whole number from −2³¹ to 2³¹−1, from `min` to `max` (`min` ≤ `max`), `min` plus a whole multiple of `step`. |
 | `enum` | `values=<a>,<b>,…` | One of `values`. |
-| `set` | `values=<a>,<b>,…` | Any of `values`, each once, joined by commas; empty for none. The device gives them in the order of `values`. |
-| `text` | `max` (1–64 bytes) | A string of at most `max` bytes of UTF-8. |
+| `set` | `values=<a>,<b>,…` | Any of `values`, each once, joined by commas in any order; empty for none. The device gives them in the order of `values`. |
+| `text` | `max` (1–64 bytes) | A string of at most `max` bytes of UTF-8, counted without quotes and escapes; may be empty. |
 | `secret` | `max` (1–64 bytes) | As `text`, but never sent by the device (section 7.3). |
 
-Choices in `values` are 1–24 bytes of `a`–`z`, `0`–`9` and `_`, at most 16
+Choices in `values` are 1–16 bytes of `a`–`z`, `0`–`9` and `_`, at most 8
 per setting. After the fields of its type, a device sends these, in this
 order:
 
@@ -601,8 +603,10 @@ order:
   bytes.
 
 A device has at most 64 settings. Each `SETTING` line MUST fit in 255
-bytes (section 2) with the longest value the setting can have; a device
-leaves out `help` or shortens its texts until it does. A host shows a
+bytes (section 2) with the longest value the setting can have, as
+`R65535 SETTING …` with its checksum; a device leaves out `help` or
+shortens its texts until it does, and MUST NOT offer a setting that still
+does not fit. A host shows a
 setting of a type it does not know with its value as text and does not
 offer to change it.
 
@@ -776,7 +780,7 @@ BEGIN` (section 8), `BOOTLOADER`, `KEY set` while the device has a key,
 ```
 C40 AUTH hmac
 R40 OK nonce=9F3C51A2E07B44D1C8A6F2B0915E3D7A
-C41 BOOTLOADER proof=3834…
+C41 BOOTLOADER proof=…
 R41 OK
 ```
 
@@ -832,9 +836,10 @@ R41 OK
 
 ### 7.3 Settings and secrets
 
-- Anyone connected may read every setting. A device SHOULD mark with
+- Anyone connected may read every setting. A device MUST mark with
   `auth=1` each setting whose change could take the device from its owner
-  or cut every host off it, e.g. its radios.
+  or cut hosts off it: which radios are on, the Wi-Fi network and its
+  password, and the like.
 - A `secret` never leaves the device: not in `SETTINGS`, not in `L` lines,
   error texts or mDNS. `empty=0` says only that one is stored.
 - On TCP the lines are not encrypted: anyone who sees the traffic on the

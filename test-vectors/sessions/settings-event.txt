@@ -11,8 +11,8 @@
 @pin 7 GPIO7 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @setting radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
-@setting wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
-@setting wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+@setting wifi_ssid text max=32 value="Basement" auth=1 restart=1 group="Radio" label="Wi-Fi network"
+@setting wifi_password secret max=63 empty=1 auth=1 restart=1 group="Radio" label="Wi-Fi password"
 @setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
 @setting led_mode enum values=off,steady,blink value=steady label="Status LED" help="How the LED shows that a host is connected"
 @setting beeps set values=start,lap,end value=start,end label="Beeps"
@@ -45,7 +45,7 @@
 < E4 SETTING wifi_password 1300000
 > A4
 > C4 SETTINGS wifi_password
-< R4 SETTING wifi_password secret max=63 empty=0 restart=1 pending=1 group="Radio" label="Wi-Fi password"
+< R4 SETTING wifi_password secret max=63 empty=0 auth=1 restart=1 pending=1 group="Radio" label="Wi-Fi password"
 < R4 OK
 # A change by SET END has no event.
 > C5 SET BEGIN

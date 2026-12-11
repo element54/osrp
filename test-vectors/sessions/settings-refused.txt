@@ -1,5 +1,5 @@
 # Changing settings (sections 4.8 and 7.3): lines refused one by one, a
-# spoiled collection, a collection dropped by HELLO and by the end of the
+# spoiled collection, a collection dropped by HELLO and by a new
 # connection, and a secret over TCP. Nothing refused changes anything.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
@@ -9,12 +9,13 @@
 @pin 7 GPIO7 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @setting radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
-@setting wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
-@setting wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+@setting wifi_ssid text max=32 value="Basement" auth=1 restart=1 group="Radio" label="Wi-Fi network"
+@setting wifi_password secret max=63 empty=1 auth=1 restart=1 group="Radio" label="Wi-Fi password"
 @setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
 @setting led_mode enum values=off,steady,blink value=steady label="Status LED" help="How the LED shows that a host is connected"
 @setting beeps set values=start,lap,end value=start,end label="Beeps"
 @setting demo bool value=0 label="Demo mode"
+@setting greeting text max=32 value="Welcome" label="Greeting"
 @at 1000000
 @power-on
 @connect
@@ -49,7 +50,7 @@
 < R13 ERR bad_args
 > C14 SET beeps=lap,lap
 < R14 ERR bad_args
-> C15 SET wifi_ssid="Bahn im Kéller unter den Garagen"
+> C15 SET greeting="Bahn im Kéller unter den Garagen"
 < R15 ERR too_long
 > C16 SET radios=ble
 < R16 ERR auth_required
@@ -72,15 +73,15 @@
 < R23 OK
 > C24 SET beeps=end,start
 < R24 OK
-> C25 SET wifi_ssid="Bahn im Kéller unter der Garage"
+> C25 SET greeting="Bahn im Kéller unter der Garage"
 < R25 OK
 > C26 SET END
-< R26 OK restart=1
+< R26 OK
 > C27 SETTINGS beeps
 < R27 SETTING beeps set values=start,lap,end value=start,end label="Beeps"
 < R27 OK
-> C28 SETTINGS wifi_ssid
-< R28 SETTING wifi_ssid text max=32 value="Bahn im Kéller unter der Garage" restart=1 pending=1 group="Radio" label="Wi-Fi network"
+> C28 SETTINGS greeting
+< R28 SETTING greeting text max=32 value="Bahn im Kéller unter der Garage" label="Greeting"
 < R28 OK
 # HELLO drops what is collected.
 > C29 SET BEGIN
@@ -119,5 +120,5 @@
 > C5 SET END
 < R5 ERR insecure_link
 > C6 SETTINGS wifi_password
-< R6 SETTING wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+< R6 SETTING wifi_password secret max=63 empty=1 auth=1 restart=1 group="Radio" label="Wi-Fi password"
 < R6 OK
