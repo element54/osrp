@@ -20,7 +20,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0 auth=hmac
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1 auth=hmac
 # Nothing is being collected.
 > C2 SET brightness=80
 < R2 ERR not_configured
@@ -89,7 +89,7 @@
 > C30 SET brightness=0
 < R30 OK
 > C31 HELLO 1
-< R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=0 auth=hmac
+< R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1 auth=hmac
 > C32 SET END
 < R32 ERR not_configured
 # So does a new connection, which begins with HELLO.
@@ -100,7 +100,7 @@
 @disconnect
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=3 session=5E55000000000003 safe=0 auth=hmac
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=3 session=5E55000000000003 safe=1 auth=hmac
 > C2 SET END
 < R2 ERR not_configured
 > C3 SETTINGS brightness

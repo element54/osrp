@@ -1,5 +1,6 @@
 # Without a line from the host for the watchdog time, the outputs go to
-# their safe level, reported as SAFE watchdog; the next OUT ends it (section 4.6).
+# their safe level, reported as SAFE watchdog; the next OUT ends it
+# (section 4.6).
 @for device host
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -11,7 +12,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CAPS
 < R2 CAP io
 < R2 OK
@@ -36,12 +37,16 @@
 < R9 OK
 > C10 CFG END
 < R10 OK cfg=9BDFC976DB57CED0
-@out 6 H
-@out 7 H
+@out 6 L
+@out 7 L
 > C11 START from=1
 < R11 LEVEL 4 H
 < R11 LEVEL 5 H
 < R11 OK
+> C12 OUT 6=H 7=H
+< R12 OK
+@out 6 H
+@out 7 H
 @at 2999999
 @out 6 H
 @at 3000000
@@ -52,10 +57,10 @@
 @taken 1
 # OUT ends the safe state; an output it does not name stays at its safe
 # level until an OUT names it: 7 stays L, though it was H before.
-> C12 OUT 6=H
-< R12 OK
+> C13 OUT 6=H
+< R13 OK
 @out 6 H
 @out 7 L
-> C13 OUT 7=H
-< R13 OK
+> C14 OUT 7=H
+< R14 OK
 @out 7 H

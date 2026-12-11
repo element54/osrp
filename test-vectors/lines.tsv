@@ -77,3 +77,4 @@ err	N0	bad_number
 err	C1 NAME Kéller	bad_field
 err	A4294967296	bad_number
 err	N4294967296	bad_number
+err	C1 HELLO 1 *08B10	bad_crc

@@ -70,10 +70,13 @@ CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF, no reflection,
 no final XOR; the check value of `123456789` is `29B1`) over every byte
 before that space. Hosts and devices MUST send it. A device MUST accept a
 line without a checksum too (so people can type commands), until the host
-has sent a line with a right checksum on the connection: from then on it
-drops lines without one there, `HELLO` excepted: a valid `HELLO` begins the
-connection afresh (section 4.1), and lines without a checksum are taken
-again until the next one with a checksum. A host MUST drop a line from the
+has sent a line with a right checksum on the connection, a `HELLO`
+included: from then on it drops lines without one there, but `HELLO` and
+`INFO`. A valid `HELLO` begins the connection afresh (section 4.1): after
+one with a checksum, lines without one are dropped at once; after one
+without, they are taken again until the next line with a checksum. (A
+`HELLO … resume=` cut short reads as a plain `HELLO`, which makes the
+device safe.) A host MUST drop a line from the
 device without a checksum. So a line cut short never reads as a shorter
 command. A line with a wrong checksum, also one in lower case or of another
 length, MUST be dropped.
@@ -95,8 +98,9 @@ length, MUST be dropped.
 - A *valid line* is one the receiver can read (section 2: length, fields,
   checksum where it is required) on the active connection, whatever the
   answer: carried out, refused or a command sent again. Valid lines from
-  the host feed the watchdog and `held` (section 4.6); other lines are
-  dropped and count for nothing.
+  the host feed the watchdog (section 4.6) and `held` (section 4.1); other
+  lines are dropped and count for nothing. (A *valid `HELLO`* is one the
+  device answers `OK`, on any connection.)
 - *Numbers* are decimal without leading zeros. A pin number outside 1–128
   is `bad_args`; one the device does not have, `no_such_pin`.
 - *Hex* digits the device sends are upper case; for those a host sends
@@ -159,24 +163,26 @@ malformed `proof` or `resume`), `insecure_link`, `auth_required`,
 
 A device serves one host at a time, whatever the transport: the host on the
 *active* connection. A connection becomes active with a valid `HELLO`
-(section 4.1). A valid `HELLO` on another connection while one is active
-*takes over*: the device ends the connection before (it closes a TCP
-connection and disconnects a Bluetooth LE link; a serial link stays open
-but is no longer active) and enters the safe state, until the new host ends
-it (section 4.6). A `HELLO` that resumes the device's session (`resume=`,
-section 4.1) ends the connection before in the same way but does not take
-over: the outputs and the cars stay as they are. A connection is no longer
-active either after `BYE` or when it breaks. On a connection that is not
-active, the device answers only `HELLO` and `INFO` and drops every other
-line unanswered; it sends ticks, log lines and events only on the active
-connection. So a host that restarted, or another host, can take over at
-once without waiting for the old connection to time out.
+(section 4.1), and the connection active before ends: the device closes a
+TCP connection and disconnects a Bluetooth LE link; a serial link stays
+open but is no longer active. A valid `HELLO` *takes over*: the device
+enters the safe state until the new host ends it (section 4.6), also when
+no connection was active and when the `HELLO` comes on the active
+connection itself (on a serial link, e.g. from a new program on the same
+port). Only a `HELLO` that resumes the device's session (`resume=`, section
+4.1), and a `HELLO` sent again, leave the outputs and the cars as they are:
+whoever holds the session keeps the track powered, nobody else. A
+connection is no longer active either after `BYE` or when it breaks. On a
+connection that is not active, the device answers only `HELLO` and `INFO`
+and drops every other line unanswered; it sends ticks, log lines and events
+only on the active connection. So a host that restarted, or another host,
+can take over at once without waiting for the old connection to time out.
 
 A host that only looks for devices, or checks which device it reached,
-asks `INFO`, which disturbs no race. Before a `HELLO` on a connection that
-is not active, a host MUST ask `INFO`, unless it resumes its own session;
-it MUST NOT take over a device that `INFO` reports as held (`held=1`)
-unless a person asks it to. So two hosts never pass a device back and
+asks `INFO`, which disturbs no race. Before a `HELLO` without `resume=`, a
+host MUST ask `INFO` on that connection, and it MUST NOT take over a device
+that `INFO` reports as held (`held=1`, section 4.1) unless a person asks
+it to. So two hosts never pass a device back and
 forth on their own.
 
 A device MAY switch off its other transports while a session runs (e.g.
@@ -299,12 +305,20 @@ R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D
 | `boot` | A random id of this start of the device, 8 upper-case hex digits. A changed `boot` means the device restarted: its clock and buffer are new. |
 | `cfg` | The configuration in force (section 4.3): 16 upper-case hex digits, or `none`. |
 | `last` | The last event sequence number given. |
-| `conn` | The number of valid `HELLO`s since the device started, from 1 (after 2³²−1 comes 1 again); a `HELLO` sent again (the same number right after a `HELLO` on the same connection, with no other valid `HELLO` between) counts none. A host whose `conn` went up by more than one since its own `HELLO` before knows that another host greeted the device in between. |
-| `session` | A random id of the session this `HELLO` begins, 16 upper-case hex digits, new with every valid `HELLO` but one sent again. `BYE` and a restart end it. The host keeps it to resume (below). |
+| `conn` | The number of valid `HELLO`s since the device started, from 1 (after 2³²−1 comes 1 again); a `HELLO` sent again (below) counts none. A host whose `conn` went up by more than one since its own `HELLO` before knows that another host greeted the device in between. |
+| `session` | A random id of the session this `HELLO` begins, 16 upper-case hex digits from a cryptographic random source, new with every valid `HELLO` but one sent again. `BYE` and a restart end it. The host keeps it to resume (below). |
 | `safe` | `1` while the device is in the safe state (section 4.6), for every part of it, else `0`. |
 | `auth` | The authentication methods the device offers, e.g. `hmac` (section 7); missing for none. |
 
-The device sends the fields in the order of this table.
+(The host asked `INFO` before, section 3; the examples of section 4 leave
+it out.) The device sends the fields in the order of this table; the
+response MUST fit in 255 bytes. A valid `HELLO` enters the safe state
+(section 3) before it answers, so `last` counts its `SAFE` event and `safe`
+is `1`, but for a resume or a `HELLO` sent again. A `HELLO` *sent again* is
+one with the same number as a valid `HELLO` right before it on the same
+connection, with no other line between: it is answered as that one was,
+with the same `session` and `conn`, and changes nothing. After a refused
+`HELLO` the next one is checked as new.
 
 `INFO` is answered on every connection, active or not (section 3), and
 changes nothing:
@@ -322,11 +336,13 @@ than 2 s ago), else `0`.
 **Resuming.** `HELLO 1 resume=<session>` continues the host's own session,
 under a new `session` id, on the same connection or a new one, e.g. after a
 TCP or Bluetooth LE connection broke before the device noticed. If
-`session` is the device's session now, the `HELLO` is valid and makes its
-connection the active one without taking over (section 3): the outputs and
-the cars stay as they are. Otherwise the device answers `ERR no_session`
-and changes nothing: another host greeted the device meanwhile, or it got
-`BYE` or restarted. A `HELLO` sent again is not checked again.
+`session` is the device's session now (hex in either case), the `HELLO` is
+valid and makes its connection the active one without the safe state
+(section 3): the outputs and the cars stay as they are. Otherwise the
+device answers `ERR no_session` and changes nothing: another host greeted
+the device meanwhile, or it got `BYE` or restarted. Since a resume replaces
+the session, a host whose response to it got lost cannot resume once more
+on yet another connection; it greets the device anew, which makes it safe.
 
 `NAME "<name>"` (capability `persist`) gives the device a name and stores
 it: at most 32 bytes of UTF-8, without `"`, `\` and control characters
@@ -349,7 +365,8 @@ R3 PIN 46 GPIO46 in
 R3 OK
 ```
 
-`CAP <name> [key=value …]` names one capability. `PIN <id> <label> <caps>`
+`CAP <name> [key=value …]` names one capability; the device lists them in
+the order of the table in section 6, others after. `PIN <id> <label> <caps>`
 names one pin, `caps` a list of `in`, `out`, `pullup`, `pulldown` joined by
 commas, in any order. Pins the device needs for itself (USB, radio, flash)
 are not listed.
@@ -366,18 +383,18 @@ wrong, the configuration before stays in force:
   not define or a field given twice; `no_such_pin`, `pin_cannot`).
   A refused line spoils the collection: `CFG END` then answers `ERR` with
   the code of the first refused line.
-- `CFG END` checks the lines together: a pin used as input and as output
-  (or as a sensor's pin as well) is `pin_in_use`; a link to a pin not
-  configured as input or output is `not_configured`; a link whose `set`
-  is not its output's `safe` level, two links of one input to one output,
-  and `WATCHDOG 0`
-  with an output configured or on a device with `halt` are `bad_args`.
+- `CFG END` checks the lines together: a pin used as input and as output,
+  or by two sensors, or by a sensor and as input or output, is
+  `pin_in_use`; a link to a pin not configured as input or output is
+  `not_configured`; a link whose `set` is not its output's `safe` level,
+  and two links of one input to one output, are `bad_args`.
 - `CFG END` without `CFG BEGIN`, and a configuration line outside one, is
   `not_configured`. A `CFG BEGIN` while collecting starts afresh. After
   `CFG END`, whatever it answers, nothing is being collected; `HELLO`,
   `BYE` and the end of the connection drop what is collected too.
-- A later `CFG WATCHDOG`, and a later `CFG IN`, `OUT` or `SENSOR` for the
-  same pin or sensor, replaces an earlier one.
+- A later `CFG WATCHDOG`, a later `CFG IN` for the same input, `CFG OUT`
+  for the same output and `CFG SENSOR` for the same sensor replace an
+  earlier one.
 
 ```
 C4 CFG BEGIN
@@ -399,15 +416,15 @@ R9 OK cfg=024A23FEB0AF9C01
   of the *first* edge; it is sent once the new level has been stable for
   `debounce` µs. Shorter pulses are not reported.
 - `CFG OUT <pin> [init=H|L] [safe=H|L]`: an output, set to `init` when the
-  configuration comes into force and kept at `safe` in the safe state
+  configuration comes into force (an output already configured keeps its
+  level and wanted level, section 4.5) and kept at `safe` in the safe state
   (section 4.6). Default `init=L`; `safe` defaults to `init`.
 - `CFG LINK <input> <output> when=H|L set=H|L [mode=latch|follow]`: links
   a configured input to a configured output in the device (section 4.5);
   `set` is the output's `safe` level. Default `mode=latch`. An input may be
   linked to several outputs.
 - `CFG WATCHDOG <ms>`: how long without a line from the host before the safe
-  state (section 4.6): from 1500 to 600000; `0` turns it off, only on a
-  device without `halt` and with no output configured. Default 2000.
+  state (section 4.6): from 1500 to 600000. Default 2000.
 - `CFG END [save=1]`: puts it in force. With `save=1` (capability `persist`,
   else `unsupported`) the device also stores it and uses it after
   power-up, starting in the safe state (section 4.6); if storing fails, it
@@ -475,8 +492,9 @@ A3
 - `LOST <count> <time>`: `count` events were dropped because the buffer
   was full (below); `time` is when the device buffered this event.
 - `SAFE <time> <reason>`: the device entered the safe state (section 4.6),
-  e.g. cut the track power, because of `reason`: `watchdog`, `takeover`
-  (section 3), `bye` (section 4.7) or `power` (it started so). Buffered
+  e.g. cut the track power, because of `reason`: `watchdog`, `hello` (a
+  valid `HELLO`, section 3), `bye` (section 4.7) or `power` (it started
+  so). Buffered
   like every event, so a host that continues the session after a break
   learns when and why it happened.
 - `SETTING <key> <time>`: the setting `key` changed at the device other
@@ -486,11 +504,13 @@ A3
 until it is acknowledged; acknowledged events leave the buffer. The buffer
 MUST hold at least 256 events. When it is full, a new event is dropped: it
 gets no number, and the device counts it. As soon as there is room again,
-the device buffers `LOST` with that count, before any newer event. One
-place is kept for `SAFE`: any other event that would take the last free
-place is dropped too, and `LOST` waits until a place besides that one is
-free. The times of events need not rise with their numbers (an `IN` carries
-the time of its first edge, a `FALSESTART` the time of the false start).
+the device buffers `LOST` with that count, before any newer event but
+`SAFE`. One place is kept for `SAFE`: any other event that would take the
+last free place is dropped too, and `LOST` waits until a place besides that
+one is free. A `SAFE` that finds that place taken is dropped and counted
+like any other. The times of events need not rise with their numbers (an
+`IN` carries the time of its first edge, a `FALSESTART` the time of the
+false start).
 
 **Sending again.**
 
@@ -552,25 +572,29 @@ level it reads then, without waiting for `debounce`):
   stays at `when`; `RELEASE` does not end that.
 
 An output is held while any of its links holds it, always at its `safe`
-level. Each output has a *wanted* level: its `init` when the configuration
-comes into force (its `safe` level in the safe state), its `safe` level
-from when the device enters the safe state (section 4.6), and the level
-`OUT` asks for when it names the output. While an output is held, `OUT` for
-it is answered `OK` but only changes its wanted level; on release the
-output takes its wanted level. So a host that has not yet seen the button
-can never switch the power on again by mistake. The device reports both as
+level. Each output has a *wanted* level: its `init` when a configuration
+makes it an output (its `safe` level in the safe state; an output that
+stays configured keeps its wanted level and level), its `safe` level from
+when the device enters the safe state (section 4.6), and the level `OUT`
+asks for when it names the output. While an output is held, `OUT` for it is
+answered `OK` but only changes its wanted level; on release the output
+takes its wanted level. So a host that has not yet seen the button can
+never switch the power on again by mistake. The device reports both as
 events: `LINK <output> held <time>` when the output becomes held and
 `LINK <output> released <time>` when no link holds it any more, besides the
-input's own `IN` event. `IO` gives the level the output has, held or not.
-The time of a `LINK` event is when the output was switched: when the
-input's change was reported, when the configuration came into force, or
-when the `RELEASE` came. `RELEASE` of several outputs gives their events in
-the order named; an output still held, or not held at all, is left as it
-is, without an event. When a configuration comes into force, a link that is
-also in the new one, unchanged, goes on holding; an output that no link
-holds any more is released (`LINK released`, also when it is no longer
-configured, and for every held output on `CFG CLEAR`, by ascending output);
-then links whose input is at `when` hold. Links count in `cfg` like every other
+input's own `IN` event. `IO` gives the level the output has, held or not,
+and for an input its reported (debounced) level. The time of a `LINK` event
+is when the output was switched: when the input's change was reported, when
+the configuration came into force, or when the `RELEASE` came. `RELEASE` of
+several outputs gives their events in the order named; an output still
+held, or not held at all, is left as it is, without an event. When a
+configuration comes into force, a link that is also in the new one,
+unchanged (the same input, output, `when`, `set` and `mode`), goes on
+holding, and an input that stays configured unchanged keeps its reported
+level and a change under way; an output that no link holds any more is
+released (`LINK released`, also when it is no longer configured, and for
+every held output on `CFG CLEAR`, by ascending output); then links whose
+input is at `when` hold. Links count in `cfg` like every other
 configuration line.
 
 ### 4.6 Tick, clock and safe state
@@ -601,24 +625,26 @@ configuration line.
   also stops every car, as `DRIVE halt` does, and turns its own start
   lights off, as `LIGHTS stop` does. Entering the safe state, the device
   forgets the levels `OUT` asked for before: every output's wanted level
-  becomes `safe`. The device enters it when the watchdog strikes, when
-  another host takes over (section 3), on `BYE`, `RESTART` (section 4.8),
+  becomes `safe`. The device enters it when the watchdog strikes, on every
+  valid `HELLO` but a resume or one sent again (section 3), on `BYE`,
+  `RESTART` (section 4.8),
   `UPDATE APPLY` and `BOOTLOADER` (section 8), and at power-up if it has a
   stored configuration or the capability `halt`. Only the host ends it: its
   first `OUT` answered `OK` for the outputs (also one that names only held
-  outputs) and its first `DRIVE` for the cars. Outputs
+  outputs) and its first `DRIVE` answered `OK` for the cars. Outputs
   that `OUT` does not name stay at `safe` until an `OUT` names them. Until
   then nothing else takes an output from its `safe` level: a configuration
   that comes into force puts its outputs at `safe`, not `init`, and
-  `CFG CLEAR` does not end the safe state. After a new session, or a
-  session continued after a break, the host MUST set the outputs again. A
-  `HELLO` that does not take over (on the active connection, or while none
-  is active) leaves the outputs as they are; `safe=` in its response tells
-  whether they are safe.
+  `CFG CLEAR` does not end the safe state. The safe state holds also while
+  no output is configured, so a configuration that comes into force then
+  stays at `safe`. After a new session, or a session continued after a
+  break, the host MUST set the outputs again.
 - **Reporting it.** Each time the device enters the safe state while one of
   its parts is not in it, with an output configured or the capability
   `halt`, it buffers the event `SAFE` with the time it entered it and the
-  reason; one place in the buffer is kept for it (section 4.4). On
+  reason (a `HELLO` or `BYE` buffers it before its response, so `last`
+  counts it, but it is sent only in a later session); one place in the
+  buffer is kept for it (section 4.4). On
   `RESTART`, `UPDATE APPLY` and `BOOTLOADER` it buffers none, since the
   restart empties the buffer; starting in the safe state at power-up, it
   buffers `SAFE <time> power` first. `safe=`
@@ -669,7 +695,7 @@ host shows them. `SETTING <key> <type> [key=value …]` describes one. The
 `key` is 1–32 bytes of `a`–`z`, `0`–`9`, `_` and `.`; it keeps its meaning
 in every firmware version, and a setting whose meaning changes gets a new
 key. The `type` decides the fields that belong to it and the values it
-takes:
+takes; a device sends the fields of a type in the order of this table:
 
 | Type | Fields | Value |
 | --- | --- | --- |
@@ -735,10 +761,11 @@ is wrong, nothing changes:
   `storage`.
 - A later change of the same key replaces an earlier one.
 - `SET END` without `SET BEGIN`, and a `SET <key>=<value>` outside one, is
-  `not_configured`. A `SET BEGIN` while collecting starts afresh. After
-  `SET END`, whatever it answers, nothing is being collected. `HELLO`,
-  `BYE` and the end of the connection, also when another host takes over
-  (section 3), drop what is collected: nothing changes.
+  `not_configured`, before any other code. A `SET BEGIN` while collecting
+  starts afresh. After `SET END`, whatever it answers, nothing is being
+  collected. `HELLO`, `BYE` and the end of the connection, also when
+  another host takes over (section 3), drop what is collected: nothing
+  changes.
 - `SET END` answers `OK`, with `restart=1` while any setting is
   `pending=1`. Changes of settings without `restart=1` are in force when
   the response is sent; one that ends the host's own connection (e.g. the
@@ -889,7 +916,8 @@ R41 OK
 
 - The key is a random 32-byte secret shared by the device and the host,
   which keeps it per device `uid`.
-- `AUTH hmac` answers a fresh random nonce of 16 bytes, as 32 hex digits.
+- `AUTH hmac` answers a fresh nonce of 16 bytes from a cryptographic random
+  source, as 32 hex digits.
   The nonce is good for one proof on its connection until 60 s have
   passed: the next command that carries a `proof` uses it up, whether the
   proof is right or not, and a new `AUTH`, `HELLO` and the end of the
@@ -954,16 +982,18 @@ R41 OK
   or cut hosts off it: which radios are on, the Wi-Fi network and its
   password, and the like.
 - A `secret` never leaves the device: not in `SETTINGS`, not in `L` lines,
-  error texts or mDNS. `empty=0` says only that one is stored.
+  error texts or mDNS. `empty=0` says only that one is stored. Nor does a
+  `session` (section 4.1) show anywhere but in the response to its
+  `HELLO`.
 - On TCP the lines are not encrypted: anyone who sees the traffic on the
   network reads them, and `hmac` proves who the host is but hides nothing.
-  So does the `session` of `HELLO`: whoever reads it can resume the
-  session in the host's place, taking the device over without the safe
-  state. As for everything on TCP, this is accepted for 1.0; anyone on
-  the local network can stop or start the track anyway.
   So a host MUST NOT send a `SET` of a secret over TCP, and a device MUST
   refuse one that comes over TCP with `ERR insecure_link`, so that a host
   doing it fails at once instead of leaking secrets unnoticed.
+- Whoever reads the `session` of `HELLO` on TCP, or on a serial link that
+  a radio module bridges, can resume the session in the host's place,
+  keeping the track powered. As for everything on TCP this is accepted for
+  1.0: anyone on the local network can stop or start the track anyway.
 - A secret is set over a serial link, or over Bluetooth LE, whose link is
   encrypted, with the limits of its pairing described above. Once TCP has
   TLS (section 7.4), a device MAY take secrets over it.
@@ -1011,11 +1041,13 @@ R42 OK
 - `BEGIN size=<bytes> sha256=<hex> [version=<v>] proof=<proof>` binds the
   update to the image's SHA-256 by its proof, before any data is written:
   only an image with that SHA-256 can be applied. `version` is the image's
-  firmware version, for people. A `size` over the `max` of `CAP update` is
-  `too_long`; a refused `BEGIN` leaves an update under way as it was. It
-  answers the size of a block, `chunk`, small enough that every `DATA` line
-  fits in 255 bytes. A `BEGIN` while an update is under way starts afresh;
-  `HELLO` and the end of the connection drop an update under way.
+  firmware version, for people; the proof does not cover it, so a device
+  does not show it as checked (the new firmware reports its own `fw`). A
+  `size` over the `max` of `CAP update` is `too_long`; a refused `BEGIN`
+  leaves an update under way as it was. It answers the size of a block,
+  `chunk`, small enough that every `DATA` line fits in 255 bytes. A `BEGIN`
+  while an update is under way starts afresh; `HELLO` and the end of the
+  connection drop an update under way.
 - `DATA <offset> <base64>` gives the bytes from `offset` on: `offset` is a
   multiple of `chunk`, and the block is `chunk` bytes long, the last one
   up to `size` (else `bad_args`). Blocks may come in any order and again;
@@ -1051,35 +1083,39 @@ the offset and drift of every clock.
 ## 10. Example: an analog track with two lanes
 
 ```
-C1 HELLO 1
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 conn=1 session=8C04E2F7A1B35D96 safe=0
-C2 CAPS
-R2 CAP io
-R2 OK
-C3 PINS
-R3 PIN 4 GPIO4 in,out,pullup,pulldown
-R3 PIN 5 GPIO5 in,out,pullup,pulldown
-R3 PIN 6 GPIO6 in,out,pullup,pulldown
-R3 PIN 7 GPIO7 in,out,pullup,pulldown
+C1 INFO
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 conn=0 safe=0 held=0
+C2 HELLO 1
+R2 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 conn=1 session=8C04E2F7A1B35D96 safe=1
+C3 CAPS
+R3 CAP io
 R3 OK
-C4 CFG BEGIN
+C4 PINS
+R4 PIN 4 GPIO4 in,out,pullup,pulldown
+R4 PIN 5 GPIO5 in,out,pullup,pulldown
+R4 PIN 6 GPIO6 in,out,pullup,pulldown
+R4 PIN 7 GPIO7 in,out,pullup,pulldown
 R4 OK
-C5 CFG IN 4 pull=up debounce=500
+C5 CFG BEGIN
 R5 OK
-C6 CFG IN 5 pull=up debounce=500
+C6 CFG IN 4 pull=up debounce=500
 R6 OK
-C7 CFG OUT 6 init=H safe=L
+C7 CFG IN 5 pull=up debounce=500
 R7 OK
-C8 CFG OUT 7 init=H safe=L
+C8 CFG OUT 6 init=H safe=L
 R8 OK
-C9 CFG WATCHDOG 2000
+C9 CFG OUT 7 init=H safe=L
 R9 OK
-C10 CFG END
-R10 OK cfg=9BDFC976DB57CED0
-C11 START from=1
-R11 LEVEL 4 H
-R11 LEVEL 5 H
-R11 OK
+C10 CFG WATCHDOG 2000
+R10 OK
+C11 CFG END
+R11 OK cfg=9BDFC976DB57CED0
+C12 START from=1
+R12 LEVEL 4 H
+R12 LEVEL 5 H
+R12 OK
+C13 OUT 6=H 7=H
+R13 OK
 T 1520003
 E1 IN 4 L 1734550
 E2 IN 4 H 1741020

@@ -12,7 +12,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 129
@@ -23,7 +23,7 @@
 > C5 CFG END
 < R5 ERR bad_args
 > C6 HELLO 1
-< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=0
+< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1
 # Nothing is being collected any more.
 > C7 CFG IN 4
 < R7 ERR not_configured
@@ -43,7 +43,7 @@
 < R14 OK
 > C15 CFG END
 < R15 OK cfg=9BDFC976DB57CED0
-@out 6 H
+@out 6 L
 # Each line checked alone; END answers the first refusal.
 > C16 CFG BEGIN
 < R16 OK
@@ -58,8 +58,8 @@
 > C21 CFG END
 < R21 ERR no_such_pin
 > C22 HELLO 1
-< R22 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=3 session=5E55000000000003 safe=0
-@out 6 H
+< R22 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=3 session=5E55000000000003 safe=1
+@out 6 L
 # Lines fine alone, wrong together.
 > C23 CFG BEGIN
 < R23 OK
@@ -78,7 +78,7 @@
 > C30 CFG END
 < R30 ERR not_configured
 > C31 HELLO 1
-< R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=4 session=5E55000000000004 safe=0
+< R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=4 session=5E55000000000004 safe=1
 # Storing needs the capability persist.
 > C32 CFG BEGIN
 < R32 OK
@@ -87,7 +87,7 @@
 > C34 CFG END save=1
 < R34 ERR unsupported
 > C35 HELLO 1
-< R35 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=5 session=5E55000000000005 safe=0
+< R35 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=5 session=5E55000000000005 safe=1
 # BEGIN while collecting starts afresh.
 > C36 CFG BEGIN
 < R36 OK
@@ -113,60 +113,63 @@
 < R45 OK
 > C46 CFG END
 < R46 OK cfg=C54592A394C4918F
+> C47 OUT 6=H
+< R47 OK
+@out 6 H
 @at 2500000
 @out 6 H
 @at 3999999
 @out 6 H
 @at 4000000
 @out 6 L
-> C47 CFG CLEAR
-< R47 OK
-> C48 HELLO 1
-< R48 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=1 conn=6 session=5E55000000000006 safe=1
+> C48 CFG CLEAR
+< R48 OK
+> C49 HELLO 1
+< R49 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=1 conn=6 session=5E55000000000006 safe=1
 # A field a configuration line does not define, or one given twice, is
 # refused; fields CFG END does not know are ignored.
-> C49 CFG BEGIN
-< R49 OK
-> C50 CFG IN 4 colour=red
-< R50 ERR bad_args
-> C51 CFG IN 4 pull=up pull=down
+> C50 CFG BEGIN
+< R50 OK
+> C51 CFG IN 4 colour=red
 < R51 ERR bad_args
-> C52 CFG END colour=red
+> C52 CFG IN 4 pull=up pull=down
 < R52 ERR bad_args
-> C53 CFG BEGIN
-< R53 OK
-> C54 CFG IN 4
+> C53 CFG END colour=red
+< R53 ERR bad_args
+> C54 CFG BEGIN
 < R54 OK
-> C55 CFG END colour=red
-< R55 OK cfg=28B9C239B8590647
-# The watchdog cannot be off while an output is configured.
-> C56 CFG BEGIN
-< R56 OK
-> C57 CFG OUT 6
+> C55 CFG IN 4
+< R55 OK
+> C56 CFG END colour=red
+< R56 OK cfg=28B9C239B8590647
+# The watchdog cannot be off.
+> C57 CFG BEGIN
 < R57 OK
-> C58 CFG WATCHDOG 0
+> C58 CFG OUT 6
 < R58 OK
-> C59 CFG END
+> C59 CFG WATCHDOG 0
 < R59 ERR bad_args
+> C60 CFG END
+< R60 ERR bad_args
 # A later line for the same pin replaces an earlier one; the same link
 # twice is refused.
-> C60 CFG BEGIN
-< R60 OK
-> C61 CFG IN 4
+> C61 CFG BEGIN
 < R61 OK
-> C62 CFG IN 4 pull=up
+> C62 CFG IN 4
 < R62 OK
-> C63 CFG END
-< R63 OK cfg=30E26EE807CE0A00
-> C64 CFG BEGIN
-< R64 OK
-> C65 CFG IN 4
+> C63 CFG IN 4 pull=up
+< R63 OK
+> C64 CFG END
+< R64 OK cfg=30E26EE807CE0A00
+> C65 CFG BEGIN
 < R65 OK
-> C66 CFG OUT 6
+> C66 CFG IN 4
 < R66 OK
-> C67 CFG LINK 4 6 when=L set=L
+> C67 CFG OUT 6
 < R67 OK
 > C68 CFG LINK 4 6 when=L set=L
 < R68 OK
-> C69 CFG END
-< R69 ERR bad_args
+> C69 CFG LINK 4 6 when=L set=L
+< R69 OK
+> C70 CFG END
+< R70 ERR bad_args

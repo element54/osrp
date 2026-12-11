@@ -13,7 +13,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 4 debounce=0
@@ -25,7 +25,7 @@
 @edge 4 L 1300000
 @edge 4 H 1400000
 > C5 HELLO 1
-< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=4 conn=2 session=5E55000000000002 safe=0
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=4 conn=2 session=5E55000000000002 safe=1
 > C6 START from=3
 < R6 LEVEL 4 H
 < R6 OK
@@ -33,7 +33,7 @@
 < E4 IN 4 H 1400000
 > A4
 > C7 HELLO 1
-< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=4 conn=3 session=5E55000000000003 safe=0
+< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=4 conn=3 session=5E55000000000003 safe=1
 @edge 4 L 1500000
 > C8 START from=2
 < R8 LEVEL 4 L
@@ -41,7 +41,7 @@
 < E5 IN 4 L 1500000
 > A5
 > C9 HELLO 1
-< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=5 conn=4 session=5E55000000000004 safe=0
+< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=5 conn=4 session=5E55000000000004 safe=1
 > C10 START from=9
 < R10 LEVEL 4 L
 < R10 OK

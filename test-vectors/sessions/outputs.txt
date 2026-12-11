@@ -11,7 +11,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 # Without a configuration.
 > C2 IO
 < R2 OK
@@ -27,7 +27,7 @@
 < R7 OK
 > C8 CFG END
 < R8 OK cfg=942E027BD569D82E
-@out 6 H
+@out 6 L
 > C9 OUT
 < R9 ERR bad_args
 > C10 OUT 6=X
@@ -46,7 +46,7 @@
 < R16 ERR not_configured
 > C17 OUT 6=L 7=H
 < R17 ERR not_configured
-@out 6 H
+@out 6 L
 > C18 RELEASE
 < R18 ERR bad_args
 > C19 RELEASE 9
@@ -57,8 +57,27 @@
 < R21 OK
 > C22 IO
 < R22 LEVEL 4 H
-< R22 LEVEL 6 H
+< R22 LEVEL 6 L
 < R22 OK
-> C23 OUT 6=L
+> C23 OUT 6=H
 < R23 OK
+@out 6 H
+> C24 OUT 6=L
+< R24 OK
 @out 6 L
+# The same configuration again keeps the output where it is, not at its
+# init H; a new output starts at its init.
+> C25 CFG BEGIN
+< R25 OK
+> C26 CFG IN 4
+< R26 OK
+> C27 CFG OUT 6 init=H safe=L
+< R27 OK
+> C28 CFG OUT 7 init=H safe=L
+< R28 OK
+> C29 CFG WATCHDOG 3000
+< R29 OK
+> C30 CFG END
+< R30 OK cfg=FB3873FE09B7AD72
+@out 6 L
+@out 7 H
