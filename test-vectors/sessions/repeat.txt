@@ -1,0 +1,52 @@
+# Repetition (sections 2 and 4.4): a command again with its number is not
+# carried out again, but HELLO always is; sending again from the first
+# unacknowledged event, or for an N, starts the second afresh, so the
+# device does not send without pause.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 debounce=0
+< R3 OK
+> C4 CFG END
+< R4 OK cfg=28B9C239B8590647
+# Carried out again, END would answer not_configured.
+> C4 CFG END
+< R4 OK cfg=28B9C239B8590647
+> C5 HELLO 1
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2
+> C5 HELLO 1
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=3
+> C6 START from=1
+< R6 LEVEL 4 H
+< R6 OK
+@edge 4 L 1100000
+< E1 IN 4 L 1100000
+@at 2099999
+@at 2100000
+< E1 IN 4 L 1100000
+@at 3099999
+@at 3100000
+< E1 IN 4 L 1100000
+# N sends again at once and starts the second afresh.
+@at 3500000
+> N1
+< E1 IN 4 L 1100000
+@at 4100000
+@at 4499999
+@at 4500000
+< E1 IN 4 L 1100000
+> A1
+> N1
+> N2
+@at 5500000

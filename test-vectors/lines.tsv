@@ -4,12 +4,14 @@
 #   err   <line>  <error>
 #
 # <line> is the line without its line end. Quoted strings are given
-# unquoted and unescaped in the fields column. Errors: bad_crc, empty,
-# bad_kind (unknown kind letter), bad_number (missing, zero or out of range,
-# or given where none belongs), no_word (C, R or E without a word),
-# bad_field (empty field, '*' outside quotes, fields after A or N),
-# bad_quote, too_long (over 255 bytes). Lines with a checksum are signed as
-# a sender must; "unsigned" lines have none and must be accepted.
+# unquoted and unescaped in the fields column. Errors: bad_crc (wrong, in
+# lower case or not four digits), empty, bad_kind (unknown kind letter),
+# bad_number (missing, zero, with a leading zero or out of range, or given
+# where none belongs), no_word (C, R or E without a word), bad_field (empty
+# field, '*' or a byte that is not printable ASCII outside quotes, fields
+# after A or N), bad_quote, too_long (over 255 bytes). Lines with a
+# checksum are signed as a sender must; "unsigned" lines have none, which
+# a device must accept and a host must drop from a device (section 2).
 ok	C1 HELLO 1 *8B10	C	1	HELLO|1
 ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 conn=1 *7B64	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|cfg=024A23FEB0AF9C01|last=0|conn=1
 ok	R2 CAP io *B571	R	2	CAP|io
@@ -37,6 +39,8 @@ ok	R3 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED br
 ok	R3 SETTING wifi_password secret max=63 empty=0 restart=1 pending=1 group="Radio" label="Wi-Fi password" *1D14	R	3	SETTING|wifi_password|secret|max=63|empty=0|restart=1|pending=1|group=Radio|label=Wi-Fi password
 ok	C13 SET wifi_ssid="Track \"2\"" *1AB7	C	13	SET|wifi_ssid=Track "2"
 ok	C20 SET beeps= *F1F7	C	20	SET|beeps=
+ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 held=1 *38BC	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|held=1
+ok	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX *7FD2	C	1	XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 ok	C1 HELLO 1	C	1	HELLO|1
 ok	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX	C	1	XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 err	E1 IN 4 L 1734550 *0000	bad_crc
@@ -59,3 +63,12 @@ err	R1 OK na"me"	bad_quote
 err	C1 HEL*LO	bad_field
 err	A2 HELLO	bad_field
 err	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX	too_long
+err	C1 HELLO 1 *8b10	bad_crc
+err	C1 HELLO 1 *8B1	bad_crc
+err	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX *8685	too_long
+err	C01 HELLO 1	bad_number
+err	E01 IN 4 L 1	bad_number
+err	R0 OK	bad_number
+err	A0	bad_number
+err	N0	bad_number
+err	C1 NAME Kéller	bad_field
