@@ -1,0 +1,70 @@
+# Changing a setting marked auth=1 (sections 4.8 and 7): refused without a
+# key, set after AUTH with the key set over a serial link, and refused
+# again after BYE; a proof is good for its own nonce only. The key is the
+# bytes 00 to 1F.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@setting radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+@setting wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
+@setting wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+@setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+@setting led_mode enum values=off,steady,blink value=steady label="Status LED" help="How the LED shows that a host is connected"
+@setting beeps set values=start,lap,end value=start,end label="Beeps"
+@setting demo bool value=0 label="Demo mode"
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+# Without a key nothing can authenticate.
+> C2 SET BEGIN
+< R2 OK
+> C3 SET radios=ble
+< R3 ERR auth_required
+> C4 SET END
+< R4 ERR auth_required
+> C5 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+< R5 OK
+# proof = HMAC-SHA256(key, nonce bytes followed by "7C1F0A93D2E4").
+@nonce 9F3C51A2E07B44D1C8A6F2B0915E3D7A
+> C6 AUTH hmac
+< R6 OK nonce=9F3C51A2E07B44D1C8A6F2B0915E3D7A
+> C7 AUTH hmac proof=56cf13a578173b94fcc1cce3a9088a2fa322fd3470c681be2086e3ac57ec4625
+< R7 OK
+> C8 SET BEGIN
+< R8 OK
+> C9 SET radios=ble
+< R9 OK
+> C10 SET END
+< R10 OK restart=1
+> C11 SETTINGS radios
+< R11 SETTING radios set values=wifi,ble value=ble auth=1 restart=1 pending=1 group="Radio" label="Radios"
+< R11 OK
+# BYE ends the authentication.
+> C12 BYE
+< R12 OK
+> C13 HELLO 1
+< R13 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+> C14 SET BEGIN
+< R14 OK
+> C15 SET radios=wifi,ble
+< R15 ERR auth_required
+# The old proof does not fit a new nonce.
+@nonce 4E8D20B7A1C35F6902EB7D4C18A6F3E5
+> C16 AUTH hmac
+< R16 OK nonce=4E8D20B7A1C35F6902EB7D4C18A6F3E5
+> C17 AUTH hmac proof=56cf13a578173b94fcc1cce3a9088a2fa322fd3470c681be2086e3ac57ec4625
+< R17 ERR auth_failed
+@at 2000000
+> C18 SET BEGIN
+< R18 OK
+> C19 SET radios=wifi,ble
+< R19 ERR auth_required
+> C20 SETTINGS radios
+< R20 SETTING radios set values=wifi,ble value=ble auth=1 restart=1 pending=1 group="Radio" label="Radios"
+< R20 OK
