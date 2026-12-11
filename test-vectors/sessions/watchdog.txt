@@ -42,10 +42,6 @@
 < R11 LEVEL 4 H
 < R11 LEVEL 5 H
 < R11 OK
-> C12 OUT 7=L
-< R12 OK
-@out 6 H
-@out 7 L
 @at 2999999
 @out 6 H
 @at 3000000
@@ -54,9 +50,12 @@
 @out 7 L
 > A1
 @taken 1
-# Outputs it does not name take the level last asked for: 7 goes back to
-# L, not to its init H.
-> C13 OUT 6=H
-< R13 OK
+# OUT ends the safe state; an output it does not name stays at its safe
+# level until an OUT names it: 7 stays L, though it was H before.
+> C12 OUT 6=H
+< R12 OK
 @out 6 H
 @out 7 L
+> C13 OUT 7=H
+< R13 OK
+@out 7 H

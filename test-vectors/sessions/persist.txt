@@ -1,5 +1,5 @@
 # A device that stores its configuration and name (capability persist):
-# after a restart it uses them, its outputs safe until the first OUT.
+# after a restart it uses them, its outputs safe until an OUT names them.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 persist
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -58,7 +58,7 @@
 > C3 OUT 6=H
 < R3 OK
 @out 6 H
-@out 7 H
+@out 7 L
 > C4 CFG CLEAR
 < R4 OK
 > C5 HELLO 1

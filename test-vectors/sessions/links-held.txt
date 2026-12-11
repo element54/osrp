@@ -32,10 +32,10 @@
 < R8 OK
 > C9 CFG LINK 5 7 when=L set=L mode=follow
 < R9 OK
-> C10 CFG WATCHDOG 0
+> C10 CFG WATCHDOG 3000
 < R10 OK
 > C11 CFG END
-< R11 OK cfg=A054F23572EF07D0
+< R11 OK cfg=0F8A0014C02893EB
 @out 6 L
 @out 7 L
 > C12 START from=1
@@ -88,7 +88,7 @@
 < E10 LINK 6 released 1400000
 @out 6 H
 > A10
-# Links to one output with different set levels are refused.
+# A link may set its output only to the output's safe level.
 > C18 CFG BEGIN
 < R18 OK
 > C19 CFG IN 5 pull=up debounce=0
@@ -97,10 +97,37 @@
 < R20 OK
 > C21 CFG OUT 6 init=H safe=L
 < R21 OK
-> C22 CFG LINK 46 6 when=L set=L
+> C22 CFG LINK 5 6 when=L set=H mode=follow
 < R22 OK
-> C23 CFG LINK 5 6 when=L set=H mode=follow
-< R23 OK
-> C24 CFG END
-< R24 ERR bad_args
+> C23 CFG END
+< R23 ERR bad_args
 @out 6 H
+# A new configuration: the button's latch, unchanged in it, goes on
+# holding output 6, without an event.
+@edge 46 H 1450000
+< E11 IN 46 H 1450000
+@edge 46 L 1500000
+< E12 IN 46 L 1500000
+< E13 LINK 6 held 1500000
+@out 6 L
+> A13
+> C24 CFG BEGIN
+< R24 OK
+> C25 CFG IN 5 pull=up debounce=0
+< R25 OK
+> C26 CFG IN 46 debounce=0
+< R26 OK
+> C27 CFG OUT 6 init=H safe=L
+< R27 OK
+> C28 CFG LINK 46 6 when=L set=L
+< R28 OK
+> C29 CFG WATCHDOG 3000
+< R29 OK
+> C30 CFG END
+< R30 OK cfg=61BE46231CC762B0
+@out 6 L
+# CFG CLEAR releases every held output.
+> C31 CFG CLEAR
+< R31 OK
+< E14 LINK 6 released 1500000
+> A14
