@@ -1,0 +1,88 @@
+# Settings changed at the device itself (sections 4.4 and 4.8): one
+# SETTING event per key, in the order SETTINGS lists them, buffered while
+# no host is connected; none for a change by SET END, for a value that
+# stays the same, or for a pending value that comes into force at a
+# restart.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@setting radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+@setting wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
+@setting wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+@setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+@setting led_mode enum values=off,steady,blink value=steady label="Status LED" help="How the LED shows that a host is connected"
+@setting beeps set values=start,lap,end value=start,end label="Beeps"
+@setting demo bool value=0 label="Demo mode"
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+> C2 START from=1
+< R2 OK
+@at 1100000
+@change brightness=30
+< E1 SETTING brightness 1100000
+> A1
+> C3 SETTINGS brightness
+< R3 SETTING brightness int min=0 max=100 step=10 unit=% value=30 label="LED brightness"
+< R3 OK
+# Two at once: in the order SETTINGS lists them.
+@at 1200000
+@change demo=1 brightness=50
+< E2 SETTING brightness 1200000
+< E3 SETTING demo 1200000
+> A3
+# The same value again is no change.
+@change led_mode=steady
+# A secret: the event says only which setting changed.
+@at 1300000
+@change wifi_password=hunter2hunter2
+< E4 SETTING wifi_password 1300000
+> A4
+> C4 SETTINGS wifi_password
+< R4 SETTING wifi_password secret max=63 empty=0 restart=1 pending=1 group="Radio" label="Wi-Fi password"
+< R4 OK
+# A change by SET END has no event.
+> C5 SET BEGIN
+< R5 OK
+> C6 SET brightness=70
+< R6 OK
+> C7 SET END
+< R7 OK restart=1
+# A setting that waits for a restart.
+@at 1400000
+@change radios=ble
+< E5 SETTING radios 1400000
+> A5
+> C8 SETTINGS radios
+< R8 SETTING radios set values=wifi,ble value=ble auth=1 restart=1 pending=1 group="Radio" label="Radios"
+< R8 OK
+# While no host is connected the event is buffered.
+@disconnect
+@at 1500000
+@change brightness=10
+@at 1600000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=6 auth=hmac
+> C2 START from=6
+< R2 OK
+< E6 SETTING brightness 1500000
+> A6
+# Coming into force at the restart is no change.
+> C3 RESTART
+< R3 OK
+@disconnect
+@restart boot=11223344
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=11223344 cfg=0 last=0 auth=hmac
+> C2 SETTINGS radios
+< R2 SETTING radios set values=wifi,ble value=ble auth=1 restart=1 group="Radio" label="Radios"
+< R2 OK
