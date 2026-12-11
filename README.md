@@ -117,8 +117,8 @@ the same number as that one is not carried out a second time but answered
 with the same lines, or, for a command that changes nothing (`INFO`,
 `CAPS`, `PINS`, `IO`, `SETTINGS`, `PING`, `TIME`), with lines made afresh.
 Until the device has sent the final line of a command, the same number
-again is dropped. `HELLO` is always carried out (section 4.1). A new
-connection, and `HELLO`, start with no last command. A command sent again
+again is dropped. `HELLO` is always carried out and leaves no last
+command (section 4.1), and a new connection starts with none. A command sent again
 with a new number is carried out again, which is harmless for commands
 that set a state (`OUT`, `CFG IN`) but not for others (`CFG BEGIN`,
 `RESTART`).
@@ -810,9 +810,10 @@ R41 OK
 - The key is a random 32-byte secret shared by the device and the host,
   which keeps it per device `uid`.
 - `AUTH hmac` answers a fresh random nonce of 16 bytes, as 32 hex digits.
-  The nonce is good for one proof on its connection, for 60 s: the next
-  command that carries a `proof` uses it up, whether the proof is right or
-  not, and a new `AUTH`, `HELLO` and the end of the connection drop it.
+  The nonce is good for one proof on its connection until 60 s have
+  passed: the next command that carries a `proof` uses it up, whether the
+  proof is right or not, and a new `AUTH`, `HELLO` and the end of the
+  connection drop it.
 - The protected action carries the field `proof=<64 hex digits>`:
   HMAC-SHA256 with the key over the nonce's 16 bytes, then the `uid` as
   `HELLO` gives it, a `\n`, and the text of the action, each of its lines
