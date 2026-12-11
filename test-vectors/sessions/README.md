@@ -28,18 +28,20 @@ Every line a host or device sends MUST carry a correct checksum.
 | Directive | Device test | Host test |
 | --- | --- | --- |
 | `@for device` / `@for host` / `@for device host` | Which ends test against the file; first in every file. | |
-| `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist]` | Make the device with this identity; with `persist` it can store its configuration and name. It starts without a key (section 7.2). | — |
+| `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist] [buffer=<n>]` | Make the device with this identity; with `persist` it can store its configuration and name; with `buffer` its buffer holds `n` events (at least 256, section 4.4). It starts without a key (section 7.2). | — |
 | `@pin <id> <label> <caps>` | The device offers this pin, as `PINS` lists it, in this order. | — |
 | `@setting <key> <type> …` | The device has this setting (capability `settings`), as `SETTINGS` lists it at first, in this order; stored settings stay across restarts. | — |
 | `@change <key>=<value> …` | These settings change at the device itself (e.g. by a button), all at once at the clock's time; values as in `SET` (section 4.8), an empty one clears a secret. | — |
 | `@nonce <hex>` | The device gives this nonce at the next `AUTH hmac` (section 7.1), instead of a random one. | — |
-| `@level <pin> H\|L` | The pin reads this level from now on. Every pin reads `H` unless set. | — |
+| `@level <pin> H\|L` | The pin reads this level from now on, as if it changed at the clock's time. Every pin reads `H` unless set. | — |
 | `@at <µs>` | The device clock moves to `<µs>` (never back) and the device does what is due then. | The device clock moves to `<µs>`. |
 | `@edge <pin> H\|L <µs>` | The clock moves to `<µs>` and the pin changes to that level then. | The clock moves to `<µs>`. |
 | `@power-on` | The device powers up at the clock's time. | — |
 | `@restart boot=<hex>` | The device loses power and powers up again with this `boot`, or, after it answered `RESTART`, restarts so; what it stored stays. The clock starts again at 0. | The clock starts again at 0. |
-| `@connect [tcp]` | A host connects; with `tcp` over TCP, else over a serial link. | The host gets a working connection (again). |
-| `@disconnect` | The host goes away. | The connection breaks. |
+| `@connect [tcp\|ble] [<name>]` | A host connects: over TCP, over Bluetooth LE (bonded, subscribed on an encrypted link), else over a serial link. The connection has this name, else `main`; the `>` and `<` lines after it are on it. | The host gets a working connection (again). |
+| `@use <name>` | The `>` and `<` lines after it are on this connection, which is still open. | — |
+| `@disconnect [<name>]` | The host on this connection, else on the one in use, goes away. | The connection breaks. |
+| `@closed <name>` | The device has ended this connection, a TCP or Bluetooth LE one (section 3). | — |
 | `@out <pin> H\|L` | The output pin has this level now. | — |
 | `@taken <s> …` | — | The host has taken in exactly these events, by number, in this order, since the file began. |
 | `@end` | — | The host does not continue the session (it ends the connection or starts a new session); the file ends. |
@@ -50,17 +52,18 @@ The test sends each `>` and `>!` line at the clock's time and does what
 each directive says; the device acts only at the times the clock is moved
 to. After each `>` or `>!` line and each directive, everything the device
 sends until the next one must be exactly the `<` and `<-` lines that
-follow it, in order. So a directive without `<` lines after it checks that
-the device sends nothing then (e.g. `@at 2000579` one microsecond before a
-debounce time is over). `T` and `L` lines from the device are left out of
-the comparison, and so are `< T` and `< L` lines in the file. `<!` lines
-are skipped.
+follow it, in order, each on the connection it is written on. So a
+directive without `<` lines after it checks that the device sends nothing
+then (e.g. `@at 2000579` one microsecond before a debounce time is over).
+`T` and `L` lines from the device are left out of the comparison, and so
+are `< T` and `< L` lines in the file. `<!` lines are skipped.
 
 ## Playing a file to a host
 
-The test plays the device: it sends each `<` and `<!` line once the lines
-before it are through, adds checksums, and checks the host's lines against
-the `>` lines; `<-` and `>!` lines are skipped. A host has its own ways
+A file for hosts has one connection at a time. The test plays the device:
+it sends each `<` and `<!` line once the lines before it are through, adds
+checksums, and checks the host's lines against the `>` lines; `<-` and
+`>!` lines are skipped. A host has its own ways
 within the specification, so the test allows them:
 
 - **Command numbers.** The host chooses them. A `C<n>` of the file stands

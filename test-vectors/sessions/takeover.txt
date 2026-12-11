@@ -1,0 +1,96 @@
+# Taking over (section 3): on a connection that is not active only INFO
+# and HELLO are answered, and other lines neither act nor feed the
+# watchdog; INFO tells whether a host holds the device; a HELLO on another
+# connection takes over, puts the outputs in the safe state until the new
+# host's OUT, and ends the connection before (a serial link stays open but
+# not active); conn counts every HELLO.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 pull=up debounce=500
+< R3 OK
+> C4 CFG OUT 6 init=H safe=L
+< R4 OK
+> C5 CFG OUT 7 init=H safe=L
+< R5 OK
+> C6 CFG WATCHDOG 2000
+< R6 OK
+> C7 CFG END
+< R7 OK cfg=272F14491BDBC4A1
+@out 6 H
+@out 7 H
+> C8 START from=1
+< R8 LEVEL 4 H
+< R8 OK
+# A second host connects over TCP: it may ask INFO, nothing else.
+@connect tcp b
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=1
+> C2 OUT 6=L
+@out 6 H
+@at 2500000
+> C3 PING
+# Only the active host's lines count: the watchdog strikes.
+@use main
+@at 3000000
+< E1 SAFE 3000000
+@out 6 L
+@out 7 L
+> A1
+> C9 OUT 6=H 7=H
+< R9 OK
+@out 6 H
+@out 7 H
+# A host holds the device until 2 s after its last line.
+@use b
+@at 4999999
+> C4 INFO
+< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=1
+@at 5000000
+> C5 INFO
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=0
+# HELLO takes over: the outputs go safe, without an event.
+> C6 HELLO 1
+< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=272F14491BDBC4A1 last=1 conn=2
+@out 6 L
+@out 7 L
+# The serial link is no longer active: INFO only.
+@use main
+> C10 PING
+> C11 INFO
+< R11 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=1
+# The new host's first OUT ends the safe state.
+@use b
+> C7 START from=2
+< R7 LEVEL 4 H
+< R7 OK
+> C8 OUT 6=H
+< R8 OK
+@out 6 H
+@out 7 H
+# A third host over TCP takes over: the device closes the second.
+@at 5500000
+@connect tcp c
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=272F14491BDBC4A1 last=1 conn=3
+@closed b
+@out 6 L
+@out 7 L
+# And one over Bluetooth LE: INFO, then HELLO, which closes the TCP one.
+@connect ble d
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=1
+> C2 HELLO 1
+< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=272F14491BDBC4A1 last=1 conn=4
+@closed c
