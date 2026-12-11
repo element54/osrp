@@ -1,7 +1,7 @@
 # Repetition (sections 2 and 4.4): a command again with its number is not
-# carried out again, but HELLO always is; sending again from the first
-# unacknowledged event, or for an N, starts the second afresh, so the
-# device does not send without pause.
+# carried out again, but HELLO always is (without counting conn again);
+# sending again from the first unacknowledged event, or for an N, starts
+# the second afresh, so the device does not send without pause.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -25,8 +25,9 @@
 < R4 OK cfg=28B9C239B8590647
 > C5 HELLO 1
 < R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2
+# Sent again at once, HELLO is carried out again but counts no conn.
 > C5 HELLO 1
-< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=3
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2
 > C6 START from=1
 < R6 LEVEL 4 H
 < R6 OK

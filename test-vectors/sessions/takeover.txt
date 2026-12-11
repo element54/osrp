@@ -24,10 +24,10 @@
 < R4 OK
 > C5 CFG OUT 7 init=H safe=L
 < R5 OK
-> C6 CFG WATCHDOG 2000
+> C6 CFG WATCHDOG 3000
 < R6 OK
 > C7 CFG END
-< R7 OK cfg=272F14491BDBC4A1
+< R7 OK cfg=F254D37F2171024B
 @out 6 H
 @out 7 H
 > C8 START from=1
@@ -36,15 +36,15 @@
 # A second host connects over TCP: it may ask INFO, nothing else.
 @connect tcp b
 > C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 held=1
 > C2 OUT 6=L
 @out 6 H
 @at 2500000
 > C3 PING
 # Only the active host's lines count: the watchdog strikes.
 @use main
-@at 3000000
-< E1 SAFE 3000000
+@at 4000000
+< E1 SAFE 4000000
 @out 6 L
 @out 7 L
 > A1
@@ -54,22 +54,22 @@
 @out 7 H
 # A host holds the device until 2 s after its last line.
 @use b
-@at 4999999
+@at 5999999
 > C4 INFO
-< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=1
-@at 5000000
+< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 held=1
+@at 6000000
 > C5 INFO
-< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=0
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 held=0
 # HELLO takes over: the outputs go safe, without an event.
 > C6 HELLO 1
-< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=272F14491BDBC4A1 last=1 conn=2
+< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=F254D37F2171024B last=1 conn=2
 @out 6 L
 @out 7 L
 # The serial link is no longer active: INFO only.
 @use main
 > C10 PING
 > C11 INFO
-< R11 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=1
+< R11 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 held=1
 # The new host's first OUT ends the safe state.
 @use b
 > C7 START from=2
@@ -80,17 +80,17 @@
 @out 6 H
 @out 7 H
 # A third host over TCP takes over: the device closes the second.
-@at 5500000
+@at 6500000
 @connect tcp c
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=272F14491BDBC4A1 last=1 conn=3
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=F254D37F2171024B last=1 conn=3
 @closed b
 @out 6 L
 @out 7 L
 # And one over Bluetooth LE: INFO, then HELLO, which closes the TCP one.
 @connect ble d
 > C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 held=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 held=1
 > C2 HELLO 1
-< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=272F14491BDBC4A1 last=1 conn=4
+< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=F254D37F2171024B last=1 conn=4
 @closed c

@@ -5,13 +5,14 @@
 #
 # <line> is the line without its line end. Quoted strings are given
 # unquoted and unescaped in the fields column. Errors: bad_crc (wrong, in
-# lower case or not four digits), empty, bad_kind (unknown kind letter),
-# bad_number (missing, zero, with a leading zero or out of range, or given
-# where none belongs), no_word (C, R or E without a word), bad_field (empty
-# field, '*' or a byte that is not printable ASCII outside quotes, fields
-# after A or N), bad_quote, too_long (over 255 bytes). Lines with a
-# checksum are signed as a sender must; "unsigned" lines have none, which
-# a device must accept and a host must drop from a device (section 2).
+# lower case or not four digits; a last field that begins with '*' is a
+# checksum), empty, bad_kind (unknown kind letter), bad_number (missing,
+# zero, with a leading zero or out of range, or given where none belongs),
+# no_word (C, R or E without a word), bad_field (empty field, '*' or a byte
+# that is not printable ASCII outside quotes, fields after A or N),
+# bad_quote, too_long (over 255 bytes). Lines with a checksum are signed as
+# a sender must; "unsigned" lines have none, which a device must accept and
+# a host must drop from a device (section 2).
 ok	C1 HELLO 1 *8B10	C	1	HELLO|1
 ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 conn=1 *7B64	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|cfg=024A23FEB0AF9C01|last=0|conn=1
 ok	R2 CAP io *B571	R	2	CAP|io
@@ -36,10 +37,10 @@ ok	R13 ERR no_such_pin "no pin 70" *C912	R	13	ERR|no_such_pin|no pin 70
 ok	C65535 PING *BE79	C	65535	PING
 ok	R1 OK name="Bahn Kéller" *AB8D	R	1	OK|name=Bahn Kéller
 ok	R3 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness" *3D4A	R	3	SETTING|brightness|int|min=0|max=100|step=10|unit=%|value=60|label=LED brightness
-ok	R3 SETTING wifi_password secret max=63 empty=0 restart=1 pending=1 group="Radio" label="Wi-Fi password" *1D14	R	3	SETTING|wifi_password|secret|max=63|empty=0|restart=1|pending=1|group=Radio|label=Wi-Fi password
+ok	R3 SETTING wifi_password secret max=63 empty=0 auth=1 restart=1 pending=1 group="Radio" label="Wi-Fi password" *C5FF	R	3	SETTING|wifi_password|secret|max=63|empty=0|auth=1|restart=1|pending=1|group=Radio|label=Wi-Fi password
 ok	C13 SET wifi_ssid="Track \"2\"" *1AB7	C	13	SET|wifi_ssid=Track "2"
 ok	C20 SET beeps= *F1F7	C	20	SET|beeps=
-ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 held=1 *38BC	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|held=1
+ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 conn=1 held=1 *D577	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|conn=1|held=1
 ok	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX *7FD2	C	1	XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 ok	C1 HELLO 1	C	1	HELLO|1
 ok	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX	C	1	XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
