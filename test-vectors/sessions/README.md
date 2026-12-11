@@ -28,9 +28,10 @@ Every line a host or device sends MUST carry a correct checksum.
 | Directive | Device test | Host test |
 | --- | --- | --- |
 | `@for device` / `@for host` / `@for device host` | Which ends test against the file; first in every file. | |
-| `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist]` | Make the device with this identity; with `persist` it can store its configuration and name. | — |
+| `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist]` | Make the device with this identity; with `persist` it can store its configuration and name. It starts without a key (section 7.2). | — |
 | `@pin <id> <label> <caps>` | The device offers this pin, as `PINS` lists it, in this order. | — |
-| `@setting <key> <type> …` | The device has this setting (capability `settings`), as `SETTINGS` lists it at first, in this order; stored settings stay across restarts. A device with settings marked `auth=1` has no key. | — |
+| `@setting <key> <type> …` | The device has this setting (capability `settings`), as `SETTINGS` lists it at first, in this order; stored settings stay across restarts. | — |
+| `@nonce <hex>` | The device gives this nonce at the next `AUTH hmac` (section 7.1), instead of a random one. | — |
 | `@level <pin> H\|L` | The pin reads this level from now on. Every pin reads `H` unless set. | — |
 | `@at <µs>` | The device clock moves to `<µs>` (never back) and the device does what is due then. | The device clock moves to `<µs>`. |
 | `@edge <pin> H\|L <µs>` | The clock moves to `<µs>` and the pin changes to that level then. | The clock moves to `<µs>`. |
