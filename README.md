@@ -512,7 +512,9 @@ back to the firmware's defaults at every start, and none has `restart=1`.
 **Changes from elsewhere.** Settings may change at the device itself (e.g.
 reset by holding a button) or by another host. OSRP 1.0 has no event for
 that: a host SHOULD read `SETTINGS` again after every `HELLO`, before it
-shows or changes them, and not keep them from an earlier session.
+shows or changes them, and not keep them from an earlier session. A
+later version may add an event for such changes and a checksum of the
+settings in `HELLO`, as `cfg` is for the configuration.
 
 Settings are apart from the configuration: `cfg` in `HELLO` does not cover
 them, and `CFG CLEAR` and `KEY clear` leave them as they are.
