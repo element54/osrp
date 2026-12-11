@@ -1,5 +1,6 @@
-# Commands (sections 2, 4.1, 4.6, 4.7): versions, unknown commands,
-# repetition, checksums, PING and TIME, BYE and a new connection.
+# Commands (sections 2, 4.1, 4.6, 4.7): INFO before HELLO, versions,
+# unknown commands, repetition, checksums, PING and TIME, BYE and a new
+# connection.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -10,10 +11,14 @@
 @at 1000000
 @power-on
 @connect
-> C1 HELLO 2
-< R1 ERR unsupported proto=1.0
-> C2 HELLO
-< R2 ERR bad_args
+# Typed by a person: lines without a checksum are taken, as long as the
+# host has sent none with one. INFO before any HELLO.
+>! C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=0 safe=0 held=0
+>! C2 HELLO 2
+< R2 ERR unsupported proto=1.0
+>! C20 HELLO
+< R20 ERR bad_args
 > C3 HELLO 1
 < R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C4 FLY
@@ -28,9 +33,11 @@
 > C6 TIME
 < R6 OK 1000000
 @at 1000500
-# A wrong checksum is dropped; a line without one is taken.
+# A wrong checksum is dropped; after lines with a checksum, a line
+# without one is dropped too.
 >! C7 PING *0000
 >! C7 PING
+> C7 PING
 < R7 OK 1000500
 # Unknown fields are ignored.
 > C8 PING colour=red
@@ -43,9 +50,10 @@
 @disconnect
 @connect
 # After BYE the connection is not active: only HELLO and INFO are
-# answered. HELLO begins it afresh, with no last command.
+# answered. HELLO, also without a checksum, begins it afresh, with no last
+# command and lines without a checksum taken again.
 > C11 TIME
-> C1 HELLO 1
+>! C1 HELLO 1
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1
-> C10 TIME
+>! C10 TIME
 < R10 OK 1000500
