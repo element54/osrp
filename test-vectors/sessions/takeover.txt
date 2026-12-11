@@ -43,6 +43,7 @@
 > C3 PING
 # Only the active host's lines count: the watchdog strikes.
 @use main
+@at 3999999
 @at 4000000
 < E1 SAFE 4000000 watchdog
 @out 6 L

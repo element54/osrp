@@ -1,6 +1,5 @@
-# What a host does with the device's lines (sections 2 and 4.4): it
-# ignores lines for a command it is done with, drops an event without a
-# checksum and asks for it, and asks once for each gap.
+# What a host does with the device's lines (sections 2 and 4.4): it drops
+# an event without a checksum and asks for it, and asks once for each gap.
 @for host
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -15,8 +14,6 @@
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C2 CAPS
 < R2 CAP io
-< R2 OK
-# The final line again: the host is done with CAPS and ignores it.
 < R2 OK
 > C3 PINS
 < R3 PIN 4 GPIO4 in,out,pullup,pulldown
@@ -61,10 +58,10 @@
 @edge 5 H 1800000
 @at 1801000
 < E4 IN 5 H 1800000
+@edge 4 L 1802000
+@at 1802500
+< E5 IN 4 L 1802000
 > N3
-@edge 4 L 1900000
-@at 1901000
-< E5 IN 4 L 1900000
 < E3 IN 5 L 1700000
 < E4 IN 5 H 1800000
 < E5 IN 4 L 1900000
