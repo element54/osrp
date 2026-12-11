@@ -114,6 +114,13 @@ on a serial link takes the device. So a host that restarted, or another
 host, can take over at once without waiting for the old connection to time
 out.
 
+A device MAY switch off its other transports while a session runs (e.g.
+its radios while a host is connected over USB) and switch them on again
+after the session ends, at once or after a while (e.g. so that the same
+host can come back). The newest connection then takes over among the
+transports still open: a host MUST expect that a device another host
+holds cannot be reached on every transport.
+
 The device's advertised name, on every transport that has one, is
 `OSRP <name>` with the device's `name` (section 4.1), or `OSRP <uid>` while
 it has none. A host MUST NOT identify a device by this name, only by its
