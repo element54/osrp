@@ -86,11 +86,12 @@ checksum MUST be dropped.
   is the host's configuration.
 
 **Compatibility.** Unknown `key=value` fields after a line's arguments MUST
-be ignored, except in configuration lines (section 4.3). Arguments are never ignored, even where they look like
-`key=value` (`OUT 5=H`, `SET brightness=80`, Base64 ending in `=`). An
-unknown command MUST be answered with `ERR unknown_command`. A host MUST
-acknowledge unknown events and otherwise ignore them. Within one major
-version, minor versions only add.
+be ignored, except in configuration lines (section 4.3). Arguments are
+never ignored, even where they look like `key=value` (`OUT 5=H`,
+`SET brightness=80`, Base64 ending in `=`). An unknown command MUST be
+answered with `ERR unknown_command`. A host MUST acknowledge unknown events
+and otherwise ignore them. Within one major version, minor versions only
+add.
 
 **Repetition.** Commands set states rather than toggle them, so repeating one
 is harmless. A host that gets no final response within 1 s MAY send the same
@@ -231,7 +232,7 @@ speaks. A valid `HELLO`, one the device answers `OK`, makes its connection
 the active one (section 3) and begins it afresh, on every transport: it
 ends any session under way (no events until the next `START`) and drops
 the last command kept for repetition (section 2), what `CFG` and `SET`
-collect (sections 4.3 and 4.8) and the authentication (section 7.1). On a
+collect (sections 4.3 and 4.8) and a nonce given (section 7.1). On a
 serial link, where the device cannot tell one host program from the next,
 this is the only beginning a connection has. The device MUST NOT send
 events before `START`; it MAY send `T` and `L` lines at any time on the
@@ -560,8 +561,8 @@ order:
 - `value=<value>`: the value stored; a `text` value is a quoted string,
   an empty `set` or `text` is `value=`. A `secret` has `empty=1` or
   `empty=0` instead, saying only whether one is stored.
-- `auth=1`: changing the setting needs an authenticated session (section
-  7). Reading never does.
+- `auth=1`: changing the setting needs a proof (section 7.1). Reading
+  never does.
 - `restart=1`: a change takes effect only after the device restarts.
 - `pending=1`: the value stored is not in force yet; it waits for a
   restart.
@@ -594,13 +595,15 @@ is wrong, nothing changes:
   not a field to be ignored (section 2). It is answered at once, `OK` or
   `ERR` with the first that applies of: `no_such_setting`, `insecure_link`
   (a secret over TCP, section 7.3), `auth_required` (a setting with
-  `auth=1` in a session not authenticated), `too_long` (a `text` or
-  `secret` over `max`), `bad_args` (any other value the setting does not
-  take). A refused line spoils the collection: `SET END` then answers
-  `ERR` with the code of the first refused line.
-- `SET END` checks the changes together; values the device does not take
-  together are `bad_args`, with a text saying why. If storing fails, it
-  answers `storage`.
+  `auth=1` while the device has no key, section 7.2), `too_long` (a
+  `text` or `secret` over `max`), `bad_args` (any other value the setting
+  does not take). A refused line spoils the collection: `SET END` then
+  answers `ERR` with the code of the first refused line.
+- `SET END [proof=<proof>]` needs a proof once a change of a setting with
+  `auth=1` is collected (section 7.1); it checks it after a refused line
+  and before anything else. Then it checks the changes together; values
+  the device does not take together are `bad_args`, with a text saying
+  why. If storing fails, it answers `storage`.
 - A later change of the same key replaces an earlier one.
 - `SET END` without `SET BEGIN`, and a `SET <key>=<value>` outside one, is
   `not_configured`. A `SET BEGIN` while collecting starts afresh. After
@@ -614,7 +617,7 @@ is wrong, nothing changes:
 
 **Restart.** `RESTART` answers `OK`, then the device switches to the safe
 state and restarts as after power-up: a new `boot`, a new clock and an
-empty buffer. It needs no authentication, since a host can cut the power
+empty buffer. It needs no proof, since a host can cut the power
 with `BYE` anyway. A host SHOULD NOT send it while a race runs and SHOULD
 tell people when settings wait for a restart. After `RESTART` the host
 connects again and starts a new session. A host that missed the response
@@ -700,8 +703,8 @@ the event `LOST`), ticks and log lines (`T`, `L`).
 | --- | --- | --- |
 | `io` | configurable inputs and outputs (analog tracks: sensors, relays, buttons, lamps), with links between them | `PINS`, `CFG BEGIN/END/CLEAR/WATCHDOG`, `CFG IN/OUT/LINK`, `IN`, `LINK`, `SAFE`, `OUT`, `RELEASE`, `IO` |
 | `persist` | stores its configuration and name | `CFG END save=1`, `NAME "…"` |
-| `update` | firmware update over the connection (section 8), authenticated; `max=<bytes>` | `UPDATE …`, `AUTH`, `KEY` |
-| `bootloader` | restarts into its maker's bootloader, authenticated | `BOOTLOADER`, `AUTH`, `KEY` |
+| `update` | firmware update over the connection (section 8), with a proof; `max=<bytes>` | `UPDATE …`, `AUTH`, `KEY` |
+| `bootloader` | restarts into its maker's bootloader (section 8), with a proof | `BOOTLOADER`, `AUTH`, `KEY` |
 | `cars` | recognises car ids at sensors; `max=<highest id>` | `PINS`, `CFG BEGIN/END/CLEAR/WATCHDOG`, `CFG SENSOR`, `CAR` |
 | `halt` | stops and releases every car at once, and stops them in the safe state | `CFG BEGIN/END/CLEAR/WATCHDOG`, `DRIVE`, `SAFE` |
 | `lights` | runs start lights of its own | `LIGHTS`, `GO`, `FALSESTART` |
@@ -719,8 +722,11 @@ Reserved for later versions: `car_settings` (speed, brake and fuel per car),
 Racing itself needs no authentication in version 1.0: serial links are
 local, TCP is meant for the local network only, and Bluetooth LE relies on
 its own pairing. **Changing the device's firmware does**, since otherwise
-anyone who reaches the device could replace it, and so does changing each
-setting the device marks with `auth=1` (section 4.8).
+anyone who reaches the device could replace it, and so do restarting it
+into its bootloader, changing its key and changing each setting the device
+marks with `auth=1` (section 4.8). Each such action carries a proof of its
+own (section 7.1), so that an attacker in the middle of a link, who passes
+the host's lines on, can carry out nothing but what the host asked for.
 
 Bluetooth LE pairing without a display or keys on the device ("Just
 Works") does not protect against an attacker in the middle while pairing,
@@ -729,50 +735,73 @@ against a listener: whoever records the pairing derives the keys, can read
 the traffic and can pose as the host.
 The pairing window (section 3.2) narrows this to the moments when someone
 opens it at the device; it does not remove it. Firmware stays protected by
-section 7.1, whose key is first set only over a serial link (section 7.2);
-a host SHOULD NOT send a new key over Bluetooth LE either. A device
-MAY ask for authentication over Bluetooth LE for more than firmware
-changes (section 7.4).
+section 7.1, whose key is set only over a serial link (section 7.2).
 
-### 7.1 Authentication (`hmac`)
+### 7.1 Proofs (`hmac`)
 
 A device with the capability `update` or `bootloader`, or with a setting
 marked `auth=1` (section 4.8), MUST support the method `hmac` and list it
-in `HELLO` as `auth=hmac`. It answers `UPDATE`, `BOOTLOADER` and `SET` of a
-setting marked `auth=1` with `ERR auth_required` until the session is
-authenticated; everything else works without.
+in `HELLO` as `auth=hmac`. A *protected action* needs a proof: `UPDATE
+BEGIN` (section 8), `BOOTLOADER`, `KEY set` while the device has a key,
+`KEY clear` (section 7.2), and `SET END` with a change of a setting marked
+`auth=1` collected (section 4.8). Everything else works without.
 
 ```
 C40 AUTH hmac
 R40 OK nonce=9F3C51A2E07B44D1C8A6F2B0915E3D7A
-C41 AUTH hmac proof=5be1…
+C41 BOOTLOADER proof=3834…
 R41 OK
 ```
 
 - The key is a random 32-byte secret shared by the device and the host,
   which keeps it per device `uid`.
-- `AUTH hmac` answers a fresh random nonce of 16 bytes (hex). The host
-  answers with `proof` = HMAC-SHA256(key, nonce bytes followed by the ASCII
-  `uid`), as 64 hex digits. The device answers `OK`, or `ERR auth_failed`
-  and waits at least one second before it takes the next `AUTH`. Each nonce
-  is good for one proof only.
-- The session stays authenticated until the connection ends or `BYE`.
-- The key never crosses the link after it is set, so a listener on the
-  network cannot learn it.
+- `AUTH hmac` answers a fresh random nonce of 16 bytes, as 32 hex digits.
+  The nonce is good for one proof on its connection, for 60 s: the next
+  command that carries a `proof` uses it up, whether the proof is right or
+  not, and a new `AUTH`, `HELLO` and the end of the connection drop it.
+- The protected action carries the field `proof=<64 hex digits>`:
+  HMAC-SHA256 with the key over the nonce's 16 bytes, then the `uid` as
+  `HELLO` gives it, a `\n`, and the text of the action, each of its lines
+  ending in `\n`:
+
+  | Action | Text |
+  | --- | --- |
+  | `UPDATE BEGIN` | `UPDATE <the image's SHA-256>` |
+  | `BOOTLOADER` | `BOOTLOADER` |
+  | `KEY set` | `KEY set <the new key>` |
+  | `KEY clear` | `KEY clear` |
+  | `SET END` | `SET`, then a line `<key>=<value>` for each change collected, by key in ascending byte order |
+
+  Hex digits in the text are upper case. A value is the one collected,
+  unquoted and unescaped: a `text` or `secret` as its bytes, a `set` with
+  its choices in the order of `values`, a number without leading zeros.
+  So `SET radios=ble` and `SET wifi_ssid="Track 2"` are proved as
+  `SET\nradios=ble\nwifi_ssid=Track 2\n`.
+- The device checks the proof before it carries out anything of the
+  action. It answers an action without a proof with `ERR auth_required`,
+  and one whose proof is wrong, or comes without a nonce, with
+  `ERR auth_failed`; for one second after `auth_failed` it answers `AUTH`
+  with `ERR busy`. Where no proof is needed, a `proof` is not checked (but
+  uses up the nonce all the same).
+- So a proof is good for the one action it names, once: a listener learns
+  nothing it can use again, and an attacker in the middle can only hold
+  the action back, for 60 s at most, or let it happen as asked. The key
+  never crosses the link after it is set.
 
 ### 7.2 Setting the key
 
-- `KEY set <64 hex digits>` sets the key. A device without a key takes it
-  **only over a serial link** (USB or UART), which needs a cable at the
-  device; TCP and Bluetooth LE are not serial links. A device with a key
-  takes a new one only in an authenticated session.
-- `KEY clear` removes it, in an authenticated session only.
+- `KEY set <64 hex digits>` sets the key, and `KEY clear` removes it. A
+  device takes both **only over a serial link** (USB or UART), which needs
+  a cable at the device, and answers them over TCP and Bluetooth LE with
+  `ERR insecure_link`. A device without a key takes `KEY set` as it is;
+  with a key, `KEY set` needs a proof (section 7.1), and `KEY clear`
+  always does.
 - A forgotten key is cleared on the device itself, e.g. by holding a button
   at power-up; the firmware documents how. Clearing the key never clears
   the firmware.
-- A device without a key refuses `UPDATE`, `BOOTLOADER` and `SET` of a
-  setting marked `auth=1` with `ERR auth_required` too: it must get a key
-  first.
+- A device without a key answers `AUTH`, every other protected action,
+  and `SET` of a setting marked `auth=1` with `ERR auth_required`: it must
+  get a key first.
 
 ### 7.3 Settings and secrets
 
@@ -794,14 +823,13 @@ R41 OK
 
 So that more can be added without a new major version:
 
-- `HELLO` and `INFO` are always answered. A device MAY list further methods in `auth=`
-  and MAY ask for authentication for more commands (e.g. every command but
-  `HELLO`, `AUTH` and `BYE`, with no events until then), answering them
-  `ERR auth_required`.
+- `HELLO` and `INFO` are always answered. A device MAY list further
+  methods in `auth=`, and a later version may protect more (e.g. a login
+  for a whole session, with no events until then).
 - TLS for TCP would wrap the stream before the first line; the lines stay
   the same.
 - Signed firmware images (checked by the device against a public key it
-  keeps) may follow, so that even an authenticated host can only install
+  keeps) may follow, so that even a host with the key can only install
   firmware from its maker.
 
 A host that does not know a method in `auth=` reports that the device wants
@@ -809,13 +837,16 @@ authentication rather than failing silently.
 
 ## 8. Firmware update (capability `update`)
 
-Only in an authenticated session (section 7) and only while no race runs.
-The device writes the new image to a second slot
-and switches only after checking it; if the new firmware fails to start, it
-falls back to the old one.
+Only with a proof (section 7.1), and only while no race runs: a host MUST
+NOT update a device while it runs a race, which the device cannot know.
+The device writes the new image to a second slot and switches only after
+checking it; if the new firmware fails to start, it falls back to the old
+one.
 
 ```
-C30 UPDATE BEGIN size=148512 sha256=3f9a… version=0.2.0
+C29 AUTH hmac
+R29 OK nonce=4E8D20B7A1C35F6902EB7D4C18A6F3E5
+C30 UPDATE BEGIN size=148512 sha256=3f9a… version=0.2.0 proof=…
 R30 OK chunk=144
 C31 UPDATE DATA 0 <Base64 of 144 bytes>
 R31 OK
@@ -826,12 +857,28 @@ C901 UPDATE APPLY
 R901 OK
 ```
 
-- `DATA <offset> <base64>` may be repeated; the host MAY send up to 8 blocks
-  before waiting for their responses.
-- `END` checks the SHA-256 and answers `ERR update_failed` if it does not
-  match; the old image stays.
-- `APPLY` restarts the device, which then has a new `boot` and reports its
-  new `fw` in `HELLO`.
+- `BEGIN` binds the update to the image's SHA-256 by its proof, before any
+  data is written: only an image with that SHA-256 can be applied. A
+  `size` over the `max` of `CAP update` is `too_long`. It answers the size
+  of a block, `chunk`. A `BEGIN` while an update is under way starts
+  afresh; `HELLO` and the end of the connection drop an update under way.
+- `DATA <offset> <base64>` gives the bytes from `offset` on: `offset` is a
+  multiple of `chunk`, and the block is `chunk` bytes long, the last one
+  up to `size` (else `bad_args`). Blocks may come in any order and again;
+  the host MAY send up to 8 before waiting for their responses.
+- `END` checks that every byte came and the SHA-256, and answers
+  `ERR update_failed` if not; the old image stays.
+- `APPLY`, once `END` answered `OK`, answers `OK`, then the device enters
+  the safe state and restarts with the new firmware, which has a new
+  `boot` and reports its new `fw` in `HELLO`. It needs no proof of its own,
+  since only the image that `BEGIN` proved can be applied.
+- `DATA`, `END` and `APPLY` without an update under way, and `APPLY`
+  before `END` answered `OK`, are `not_configured`.
+
+**Bootloader** (capability `bootloader`): `BOOTLOADER proof=<proof>`
+answers `OK`, then the device enters the safe state and restarts into its
+maker's bootloader (e.g. to be flashed over USB), where it speaks no OSRP
+until its firmware starts again.
 
 ## 9. Several devices (reserved)
 
