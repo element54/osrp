@@ -27,7 +27,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   acknowledges them; the device keeps unacknowledged events in a ring buffer
   and sends them again when asked, or after a short break in the connection.
 - **Safe state.** A device that hears nothing from the host for a while
-  switches every output to its safe level (e.g. track power off).
+  switches every output to its safe level and stops the cars (e.g. track
+  power off); only the host switches them on again.
 - **Readable.** Lines are short ASCII text that a person can read and type
   in a serial terminal.
 
@@ -248,7 +249,7 @@ R3 OK
 names one pin: `in`, `out`, `pullup`, `pulldown`. Pins the device needs for
 itself (USB, radio, flash) are not listed.
 
-### 4.3 Configuration (capability `io`)
+### 4.3 Configuration (capabilities `io`, `cars`, `halt`)
 
 The configuration is taken as a whole: between `CFG BEGIN` and `CFG END` the
 device collects it; `END` checks it and puts it in force. If anything is
@@ -260,7 +261,8 @@ wrong, the configuration before stays in force:
   A refused line spoils the collection: `CFG END` then answers `ERR` with
   the code of the first refused line.
 - `CFG END` checks the lines together: a pin used twice is `pin_in_use`, a
-  link to a pin not configured as input or output is `not_configured`.
+  link to a pin not configured as input or output is `not_configured`, and
+  links to one output with different `set` are `bad_args`.
 - `CFG END` without `CFG BEGIN`, and a configuration line outside one, is
   `not_configured`. A `CFG BEGIN` while collecting starts afresh. After
   `CFG END`, whatever it answers, nothing is being collected.
@@ -286,13 +288,14 @@ R9 OK cfg=024A23FEB0AF9C01
   it is sent once the new level has been stable for `debounce` µs. Shorter
   pulses are not reported.
 - `CFG OUT <pin> [init=H|L] [safe=H|L]`: an output, set to `init` when the
-  configuration comes into force and to `safe` in the safe state. Default
-  `init=L`; `safe` defaults to `init`.
+  configuration comes into force and kept at `safe` in the safe state
+  (section 4.6). Default `init=L`; `safe` defaults to `init`.
 - `CFG LINK <input> <output> when=H|L set=H|L [mode=latch|follow]`: links
   a configured input to a configured output in the device (section 4.5).
   Default `mode=latch`. An input may be linked to several outputs.
 - `CFG WATCHDOG <ms>`: how long without a line from the host before the safe
-  state (section 4.6); `0` turns it off. Default 2000.
+  state (section 4.6): from 1500 to 600000, or `0` to turn it off. Default
+  2000.
 - `CFG END [save=1]`: puts it in force. With `save=1` (capability `persist`)
   the device also stores it and uses it after power-up, starting in the
   safe state (section 4.6).
@@ -347,7 +350,8 @@ A2
   not reported.
 - `LINK <output> held|released <time>`: see section 4.5. An input's `IN`
   event comes before the `LINK` events it causes, these in the order of
-  the links in the configuration.
+  the links in the configuration, as are the `LINK` events of a
+  configuration that comes into force.
 - `LOST <count> <time>`: the buffer overflowed; `count` events were
   dropped. The device buffers it once the buffer has room again; `time` is
   then.
@@ -393,25 +397,29 @@ light) is the host's doing.
 **Links.** A link switches an output in the device itself, within
 microseconds and even while the host is busy or gone, e.g. a chaos button
 that cuts the track power at once. When the debounced input reaches `when`,
-the device sets the output to `set` and *holds* it:
+the device sets the output to `set` and *holds* it; so it does when a
+configuration comes into force while the input already is at `when`:
 
-- `mode=latch` (a button): the output stays held until the host sends
+- `mode=latch` (a button): the link holds the output until the host sends
   `RELEASE <output> …`.
-- `mode=follow` (a switch): the output is held while the input stays at
-  `when` and is released when it leaves it (or by `RELEASE`).
+- `mode=follow` (a switch): the link holds the output while the input
+  stays at `when`; `RELEASE` does not end that.
 
-While an output is held, `OUT` for it is answered `OK` but only remembered;
-on release the output takes the level last asked for by `OUT` (else its
-`init`). So a host that has not yet seen the button can never switch the
-power on again by mistake. The device reports both as events:
-`LINK <output> held <time>` and `LINK <output> released <time>`, besides the
-input's own `IN` event. `IO` gives the level the output has, held or not.
-The time of a `LINK` event is when the output was switched: for `held`
-when the input's change was reported, for `released` when the input left
-`when` (`mode=follow`) or the `RELEASE` came. `RELEASE` of several outputs
-gives their events in the order named; an output not held is left as it is,
-without an event.
-Links count in `cfg` like every other configuration line.
+An output is held while any of its links holds it; the links to one output
+have the same `set`. While an output is held, `OUT` for it is answered `OK`
+but only remembered; on release the output takes the level last asked for
+by `OUT` since the configuration came into force, else its `init`, or in
+the safe state its `safe` level (section 4.6). So a host that has not yet
+seen the button can never switch the power on again by mistake. The device
+reports both as events: `LINK <output> held <time>` when the output becomes
+held and `LINK <output> released <time>` when no link holds it any more,
+besides the input's own `IN` event. `IO` gives the level the output has,
+held or not. The time of a `LINK` event is when the output was switched:
+when the input's change was reported, when the configuration came into
+force, or when the `RELEASE` came. `RELEASE` of several outputs gives their
+events in the order named; an output still held, or not held at all, is
+left as it is, without an event. Links count in `cfg` like every other
+configuration line.
 
 ### 4.6 Tick, clock and safe state
 
@@ -420,24 +428,34 @@ Links count in `cfg` like every other configuration line.
   the connection counts as broken.
 - The host sends a line at least every second (`C<n> PING` if nothing else;
   the response is `OK <time>`). After the watchdog time without a valid line
-  from the host, the device switches every output to its safe level,
-  reports it with the event `SAFE` and keeps buffering events. The host
-  chooses the watchdog time (`CFG WATCHDOG`) and SHOULD treat a break
-  shorter than it as harmless: the outputs never changed. After a new
-  session, or a session continued after a break, the host sets the outputs
-  again; the first `OUT` ends the safe state, for every output (those it
-  does not name take the level last asked for, else their `init`). The
-  watchdog runs only while outputs are configured; the time without a line
-  counts from the last valid line, or from power-up, and reaching the
-  watchdog time exactly counts. The time of `SAFE` is when the outputs
-  were switched. A device that powers up with a stored configuration
-  starts in the safe state.
+  from the host, the device enters the safe state, reports it with the
+  event `SAFE` and keeps buffering events. The host chooses the watchdog
+  time (`CFG WATCHDOG`) and SHOULD treat a break shorter than it as
+  harmless: the outputs never changed. The watchdog runs while outputs are
+  configured or the device has the capability `halt`; the time without a
+  line counts from the last valid line, or from power-up, and reaching the
+  watchdog time exactly counts. The time of `SAFE` is when the device
+  entered the safe state. A device already in the safe state does not
+  enter it again and reports no `SAFE`.
+- **Safe state.** Every configured output is at its `safe` level, but one
+  held by a link stays held (section 4.5). A device with the capability
+  `halt` also stops every car, as `DRIVE halt` does, and turns its own
+  start lights off, as `LIGHTS stop` does. The device enters the safe state
+  when the watchdog strikes, on `BYE` and `RESTART`, and at power-up if it
+  has a stored configuration or the capability `halt`. Only the host ends
+  it: its first `OUT` for the outputs, for all at once (those it does not
+  name take the level last asked for, else their `init`), and its first
+  `DRIVE` for the cars. Until then nothing else takes an output from its
+  `safe` level: an output that a link or `RELEASE` releases goes to `safe`,
+  and a configuration that comes into force sets its outputs to `safe`,
+  not `init`. After a new session, or a session continued after a break,
+  the host sets the outputs again.
 - `TIME` answers `OK <time>`.
 
 ### 4.7 Bye
 
-`BYE`: the device switches to the safe state, keeps its buffer and
-configuration and waits for the next session.
+`BYE`: the device enters the safe state (section 4.6), keeps its buffer
+and configuration and waits for the next session.
 
 ### 4.8 Settings (capability `settings`)
 
@@ -613,7 +631,8 @@ E47 FALSESTART 2 25100000
   itself.
 - `CAR <sensor> <car> <time>`: car `car` passed sensor `sensor`.
 - `DRIVE free|halt|countdown` (`halt`): let every car drive, stop them all,
-  or hold them for the start lights.
+  or hold them for the start lights. In the safe state (section 4.6) the
+  cars stay stopped until the host's next `DRIVE`.
 - `LIGHTS start|stop` (`lights`): the device runs start lights of its own;
   it reports `LIGHTS <red lights on> <time>`, `GO <time>` (lights out, the
   start) and `FALSESTART <car> <time>`.
@@ -629,17 +648,17 @@ the event `LOST`), ticks and log lines (`T`, `L`).
 
 | Capability | Meaning | Lines |
 | --- | --- | --- |
-| `io` | configurable inputs and outputs (analog tracks: sensors, relays, buttons, lamps), with links between them | `PINS`, `CFG BEGIN/END/CLEAR`, `CFG IN/OUT/LINK/WATCHDOG`, `IN`, `LINK`, `SAFE`, `OUT`, `RELEASE`, `IO` |
+| `io` | configurable inputs and outputs (analog tracks: sensors, relays, buttons, lamps), with links between them | `PINS`, `CFG BEGIN/END/CLEAR/WATCHDOG`, `CFG IN/OUT/LINK`, `IN`, `LINK`, `SAFE`, `OUT`, `RELEASE`, `IO` |
 | `persist` | stores its configuration and name | `CFG END save=1`, `NAME "…"` |
 | `update` | firmware update over the connection (section 8), authenticated; `max=<bytes>` | `UPDATE …`, `AUTH`, `KEY` |
 | `bootloader` | restarts into its maker's bootloader, authenticated | `BOOTLOADER`, `AUTH`, `KEY` |
-| `cars` | recognises car ids at sensors; `max=<highest id>` | `PINS`, `CFG BEGIN/END/CLEAR`, `CFG SENSOR`, `CAR` |
-| `halt` | stops and releases every car at once | `DRIVE` |
+| `cars` | recognises car ids at sensors; `max=<highest id>` | `PINS`, `CFG BEGIN/END/CLEAR/WATCHDOG`, `CFG SENSOR`, `CAR` |
+| `halt` | stops and releases every car at once, and stops them in the safe state | `CFG BEGIN/END/CLEAR/WATCHDOG`, `DRIVE`, `SAFE` |
 | `lights` | runs start lights of its own | `LIGHTS`, `GO`, `FALSESTART` |
 | `settings` | settings the device describes and the host changes (section 4.8); `volatile=1` if they are not kept across restarts | `SETTINGS`, `SET`, `RESTART`, `SETTING` (event); `AUTH`, `KEY` with a setting marked `auth=1` |
 
-A device without `io` and `cars` has no configuration: it reports `cfg`
-as for none.
+A device without `io`, `cars` and `halt` has no configuration: it reports
+`cfg=none`.
 
 Reserved for later versions: `car_settings` (speed, brake and fuel per car),
 `telemetry` (throttle values, not buffered), `sync_out`/`sync_in` (section
