@@ -1,0 +1,64 @@
+# OUT, RELEASE and IO (section 4.5): what they refuse, in which order, and
+# that a refused OUT changes nothing.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+# Without a configuration.
+> C2 IO
+< R2 OK
+> C3 OUT 6=H
+< R3 ERR not_configured
+> C4 CFG BEGIN
+< R4 OK
+> C5 CFG IN 4
+< R5 OK
+> C6 CFG OUT 6 init=H safe=L
+< R6 OK
+> C7 CFG WATCHDOG 0
+< R7 OK
+> C8 CFG END
+< R8 OK cfg=B941D828751A90B1
+@out 6 H
+> C9 OUT
+< R9 ERR bad_args
+> C10 OUT 6=X
+< R10 ERR bad_args
+> C11 OUT 6=L 6=H
+< R11 ERR bad_args
+> C12 OUT 06=L
+< R12 ERR bad_args
+> C13 OUT 129=H
+< R13 ERR bad_args
+> C14 OUT 9=H
+< R14 ERR no_such_pin
+> C15 OUT 9=H 6=X
+< R15 ERR bad_args
+> C16 OUT 4=H
+< R16 ERR not_configured
+> C17 OUT 6=L 7=H
+< R17 ERR not_configured
+@out 6 H
+> C18 RELEASE
+< R18 ERR bad_args
+> C19 RELEASE 9
+< R19 ERR no_such_pin
+> C20 RELEASE 4
+< R20 ERR not_configured
+> C21 RELEASE 6
+< R21 OK
+> C22 IO
+< R22 LEVEL 4 H
+< R22 LEVEL 6 H
+< R22 OK
+> C23 OUT 6=L
+< R23 OK
+@out 6 L
