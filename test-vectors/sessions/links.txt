@@ -11,7 +11,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 5 pull=up debounce=20000
@@ -31,7 +31,7 @@
 > C10 CFG WATCHDOG 0
 < R10 OK
 > C11 CFG END
-< R11 OK cfg=483E
+< R11 OK cfg=5FBAD6CEFCD8187F
 @out 6 H
 @out 7 H
 > C12 START from=1

@@ -73,7 +73,7 @@ within the specification, so the test allows them:
   `PINS` sent again are answered as the file answered them last.
 - **Configuration.** Between `CFG BEGIN` and `CFG END` the host may send
   the file's lines in any order. The test then answers `CFG END` with the
-  checksum of the lines as the host sent them, and puts that checksum in
+  `cfg` of the lines as the host sent them (section 4.3), and puts it in
   place of the file's wherever the device reports it later (`cfg=`). A
   host MAY leave out a configuration the device already has (section 4.3),
   and MAY send it again.

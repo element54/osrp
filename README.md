@@ -85,7 +85,7 @@ checksum MUST be dropped.
   is the host's configuration.
 
 **Compatibility.** Unknown `key=value` fields after a line's arguments MUST
-be ignored. Arguments are never ignored, even where they look like
+be ignored, except in configuration lines (section 4.3). Arguments are never ignored, even where they look like
 `key=value` (`OUT 5=H`, `SET brightness=80`, Base64 ending in `=`). An
 unknown command MUST be answered with `ERR unknown_command`. A host MUST
 acknowledge unknown events and otherwise ignore them. Within one major
@@ -210,7 +210,7 @@ connection: no events until the next `START`.
 
 ```
 C1 HELLO 1
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=1F07 last=0 auth=hmac
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 auth=hmac
 ```
 
 | Field | Meaning |
@@ -220,7 +220,7 @@ R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D
 | `uid` | A fixed id of this device (e.g. from the chip), hex. |
 | `name` | A name people gave it (capability `persist`), else empty. |
 | `boot` | A random id of this start of the device, hex. A changed `boot` means the device restarted: its clock and buffer are new. |
-| `cfg` | The checksum of the configuration in force (section 4.3), four upper-case hex digits, `0` for none. |
+| `cfg` | The configuration in force (section 4.3): 16 upper-case hex digits, or `none`. |
 | `last` | The last event sequence number given. |
 | `auth` | The authentication methods the device offers, e.g. `hmac` (section 7); missing for none. |
 
@@ -255,7 +255,8 @@ device collects it; `END` checks it and puts it in force. If anything is
 wrong, the configuration before stays in force:
 
 - Each configuration line is answered at once, `OK` or `ERR` with what is
-  wrong with that line alone (`bad_args`, `no_such_pin`, `pin_cannot`).
+  wrong with that line alone (`bad_args`, also for a field the line does
+  not define or a field given twice; `no_such_pin`, `pin_cannot`).
   A refused line spoils the collection: `CFG END` then answers `ERR` with
   the code of the first refused line.
 - `CFG END` checks the lines together: a pin used twice is `pin_in_use`, a
@@ -277,7 +278,7 @@ R7 OK
 C8 CFG WATCHDOG 2000
 R8 OK
 C9 CFG END save=1
-R9 OK cfg=1F07
+R9 OK cfg=024A23FEB0AF9C01
 ```
 
 - `CFG IN <pin> [pull=up|down|none] [debounce=<µs>]`: an input. Default
@@ -297,10 +298,24 @@ R9 OK cfg=1F07
   safe state (section 4.6).
 - `CFG CLEAR`: no configuration; every pin floats.
 
-`cfg` is the CRC-16 (as in section 2) over the configuration lines between
-`BEGIN` and `END`, each as its words after `CFG` joined by single spaces and
-followed by `\n`, in the order sent. A host that would send a configuration
-with the checksum the device reports MAY skip sending it.
+`cfg` identifies the configuration in force: the first 16 hex digits, in
+upper case, of the SHA-256 of its canonical form; `none` while there is no
+configuration (at first, and after `CFG CLEAR`). The canonical form has one
+line for each configuration line in force, its words after `CFG` followed
+by `\n`:
+
+- `IN` lines by ascending pin, then `OUT` lines by ascending pin, then
+  `LINK` lines in the order sent, then `SENSOR` lines (section 5) by
+  ascending sensor, then the `WATCHDOG` line in force.
+- Each line has its arguments, then only the fields whose value is not the
+  default, in the order of the definitions above. Numbers are decimal
+  without leading zeros.
+
+So the configuration above has the canonical form
+`IN 4 pull=up debounce=500\nIN 46 debounce=20000\nOUT 5 init=H safe=L\n`
+(`WATCHDOG 2000` is the default), and `CFG IN 4 pull=none` becomes `IN 4`.
+A host that would send a configuration with the `cfg` the device reports
+MAY skip sending it.
 
 ### 4.4 Events
 
@@ -396,7 +411,7 @@ when the input's change was reported, for `released` when the input left
 `when` (`mode=follow`) or the `RELEASE` came. `RELEASE` of several outputs
 gives their events in the order named; an output not held is left as it is,
 without an event.
-Links count in the configuration checksum like every other line.
+Links count in `cfg` like every other configuration line.
 
 ### 4.6 Tick, clock and safe state
 
@@ -580,7 +595,7 @@ R20 OK
 C21 CFG SENSOR 1 pin=4
 R21 OK
 C22 CFG END
-R22 OK cfg=8ACE
+R22 OK cfg=7911ED85F6CFCAF2
 E40 CAR 1 3 18350211
 C23 DRIVE halt
 R23 OK
@@ -763,7 +778,7 @@ the offset and drift of every clock.
 
 ```
 C1 HELLO 1
-R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=0 last=0
+R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
 C2 CAPS
 R2 CAP io
 R2 OK
@@ -786,7 +801,7 @@ R8 OK
 C9 CFG WATCHDOG 2000
 R9 OK
 C10 CFG END
-R10 OK cfg=7196
+R10 OK cfg=9BDFC976DB57CED0
 C11 START from=1
 R11 LEVEL 4 H
 R11 LEVEL 5 H
