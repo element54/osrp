@@ -35,7 +35,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 ## 2. Lines
 
 A line is ASCII text ending in `\n` (a `\r` before it is ignored), at most
-255 bytes long without the line end. Text in double quotes MAY be UTF-8.
+255 bytes long without the line end; a longer line is dropped, as one with
+a wrong checksum. Text in double quotes MAY be UTF-8.
 
 ```
 C<n> <WORD> [<argument> …] [<key>=<value> …] [*<CRC>]
@@ -56,8 +57,8 @@ read the same).
 | Kind | Direction | Meaning |
 | --- | --- | --- |
 | `C<n>` | host → device | Command number `n` (1–65535, then 1 again). |
-| `R<n>` | device → host | Response to command `n`: zero or more data lines `R<n> <WORD> …`, then exactly one final line `R<n> OK …` or `R<n> ERR <code> ["text"]`. |
-| `E<s>` | device → host | Event with sequence number `s` (1 to 2³²−1, counting from 1 at every start of the device). Buffered until acknowledged. |
+| `R<n>` | device → host | Response to command `n`: zero or more data lines `R<n> <WORD> …`, then exactly one final line `R<n> OK …` or `R<n> ERR <code> ["text"] …`. |
+| `E<s>` | device → host | Event with sequence number `s` (1 to 2³²−1, counting from 1 at every start of the device; a device that has given 2³²−1 restarts, as after `RESTART`, before it gives another). Buffered until acknowledged. |
 | `A<s>` | host → device | Acknowledges every event up to and including `s`. No response. |
 | `N<s>` | host → device | Asks to send the events again from `s` on (a gap or a corrupt line). No response. |
 | `T` | device → host | Tick: `T <time>`, the device clock now. Not numbered, not buffered. |
@@ -86,14 +87,23 @@ another length, MUST be dropped.
   of the chip's pins has.
 - *Levels* are `H` and `L`, the electrical level. Which level means "active"
   is the host's configuration.
+- *Numbers* are decimal without leading zeros. A pin number outside 1–128
+  is `bad_args`; one the device does not have, `no_such_pin`.
+- *Hex* digits the device sends are upper case; those a host sends (keys,
+  hashes, proofs) may be in either case.
+- `fw` and `board` are tokens of at most 32 bytes.
 
 **Compatibility.** Unknown `key=value` fields after a line's arguments MUST
 be ignored, except in configuration lines (section 4.3). Arguments are
 never ignored, even where they look like `key=value` (`OUT 5=H`,
-`SET brightness=80`, Base64 ending in `=`). An unknown command MUST be
-answered with `ERR unknown_command`. A host MUST acknowledge unknown events
-and otherwise ignore them. Within one major version, minor versions only
-add.
+`SET brightness=80`, Base64 ending in `=`); a command whose arguments are
+missing or malformed is answered `ERR bad_args`. An unknown command, also
+`CFG` with an unknown word after it, MUST be answered with
+`ERR unknown_command`; a command of a capability the device does not have
+(section 6), with `ERR unsupported`. A host MUST acknowledge unknown events
+and otherwise ignore them, and ignores data lines with a word it does not
+know, pin capabilities it does not know and lines it cannot read. Within
+one major version, minor versions only add.
 
 **Repetition.** A host sends a command only after the final response to the
 one before (`UPDATE DATA` excepted, section 8); `T`, `L` and `E` lines may
@@ -107,11 +117,11 @@ the same number as that one is not carried out a second time but answered
 with the same lines, or, for a command that changes nothing (`INFO`,
 `CAPS`, `PINS`, `IO`, `SETTINGS`, `PING`, `TIME`), with lines made afresh.
 Until the device has sent the final line of a command, the same number
-again is dropped. `HELLO` is always carried
-out (section 4.1). A new connection, and `HELLO`, start with no last
-command. A command sent again with a new number is carried out again,
-which is harmless for commands that set a state (`OUT`, `CFG IN`) but not
-for others (`CFG BEGIN`, `RESTART`).
+again is dropped. `HELLO` is always carried out (section 4.1). A new
+connection, and `HELLO`, start with no last command. A command sent again
+with a new number is carried out again, which is harmless for commands
+that set a state (`OUT`, `CFG IN`) but not for others (`CFG BEGIN`,
+`RESTART`).
 
 **Order.** The response to a command comes before any event the command
 causes (e.g. the `LINK released` events of `RELEASE`).
@@ -120,7 +130,8 @@ causes (e.g. the `LINK released` events of `RELEASE`).
 `unknown_command`, `unsupported` (a capability missing, or in `HELLO` a
 major version the device does not speak), `no_such_pin`,
 `pin_cannot` (the pin cannot do that), `pin_in_use`, `not_configured`,
-`busy`, `too_long`, `storage`, `update_failed`, `no_such_setting`,
+`busy` (not now, e.g. `AUTH` right after a failed proof, section 7.1),
+`too_long`, `storage`, `update_failed`, `no_such_setting`,
 `insecure_link` (not on this transport, section 7.3), `internal`.
 
 ## 3. Transports
@@ -302,8 +313,9 @@ R3 OK
 ```
 
 `CAP <name> [key=value …]` names one capability. `PIN <id> <label> <caps>`
-names one pin: `in`, `out`, `pullup`, `pulldown`. Pins the device needs for
-itself (USB, radio, flash) are not listed.
+names one pin, `caps` a list of `in`, `out`, `pullup`, `pulldown` joined by
+commas, in any order. Pins the device needs for itself (USB, radio, flash)
+are not listed.
 
 ### 4.3 Configuration (capabilities `io`, `cars`, `halt`)
 
@@ -352,10 +364,14 @@ R9 OK cfg=024A23FEB0AF9C01
 - `CFG WATCHDOG <ms>`: how long without a line from the host before the safe
   state (section 4.6): from 1500 to 600000, or `0` to turn it off. Default
   2000.
-- `CFG END [save=1]`: puts it in force. With `save=1` (capability `persist`)
-  the device also stores it and uses it after power-up, starting in the
-  safe state (section 4.6).
-- `CFG CLEAR`: no configuration; every pin floats.
+- `CFG END [save=1]`: puts it in force. With `save=1` (capability `persist`,
+  else `unsupported`) the device also stores it and uses it after
+  power-up, starting in the safe state (section 4.6); if storing fails, it
+  answers `storage` and the configuration before stays in force.
+- `CFG CLEAR`: no configuration, also none stored; it drops a collection
+  under way. Every pin then floats, as pins left out of a new
+  configuration do and every pin does at power-up, so wiring SHOULD keep
+  an output that floats safe (e.g. a resistor that holds a relay off).
 
 `cfg` identifies the configuration in force: the first 16 hex digits, in
 upper case, of the SHA-256 of its canonical form; `none` while there is no
@@ -463,9 +479,13 @@ R12 LEVEL 46 H
 R12 OK
 ```
 
-`OUT` sets one or more configured outputs at once. `IO` gives the level of
-every configured pin, by ascending pin number. Blinking (e.g. a yellow start
-light) is the host's doing.
+`OUT <pin>=H|L …` sets one or more configured outputs at once. `IO` gives
+the level of every configured pin, by ascending pin number (with no
+configuration, just `OK`). Blinking (e.g. a yellow start light) is the
+host's doing. `OUT` and `RELEASE <output> …` change nothing unless every
+pin they name is fine, and answer the first that applies of `bad_args`
+(no pin, a pin twice, a malformed one), `no_such_pin` and
+`not_configured` (not an output of the configuration in force).
 
 **Links.** A link switches an output in the device itself, within
 microseconds and even while the host is busy or gone, e.g. a chaos button
@@ -711,12 +731,15 @@ E47 FALSESTART 2 25100000
 ```
 
 - `CFG SENSOR <sensor> [pin=<pin>]`: a configuration line (section 4.3)
-  for a sensor with number `sensor`, on a pin if the device recognises cars
-  itself.
-- `CAR <sensor> <car> <time>`: car `car` passed sensor `sensor`.
+  for a sensor with number `sensor` (1–128), on a pin if the device
+  recognises cars itself.
+- `CAR <sensor> <car> <time>`: car `car` (1 to the `max` of `CAP cars`)
+  passed sensor `sensor`.
 - `DRIVE free|halt|countdown` (`halt`): let every car drive, stop them all,
-  or hold them for the start lights. In the safe state (section 4.6) the
-  cars stay stopped until the host's next `DRIVE`.
+  or hold them at the start for start lights the host runs (with
+  `LIGHTS start` the device's own lights hold them until `GO`). In the
+  safe state (section 4.6) the cars stay stopped until the host's next
+  `DRIVE`.
 - `LIGHTS start|stop` (`lights`): the device runs start lights of its own;
   it reports `LIGHTS <red lights on> <time>`, `GO <time>` (lights out, the
   start) and `FALSESTART <car> <time>`.
