@@ -44,8 +44,8 @@
 < R11 LEVEL 4 H
 < R11 LEVEL 5 H
 < R11 OK colour=blue
-< T 1500000
 @at 1500000
+< T 1500000
 < E1 BEEP 3 1500000
 @at 1740000
 < E2 IN 4 L 1734550 colour=blue
