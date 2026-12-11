@@ -588,12 +588,12 @@ the configuration came into force, or when the `RELEASE` came. `RELEASE` of
 several outputs gives their events in the order named; an output still
 held, or not held at all, is left as it is, without an event. When a
 configuration comes into force, a link that is also in the new one,
-unchanged (the same input, output, `when`, `set` and `mode`), goes on
-holding, and an input that stays configured unchanged keeps its reported
-level and a change under way; an output that no link holds any more is
-released (`LINK released`, also when it is no longer configured, and for
-every held output on `CFG CLEAR`, by ascending output); then links whose
-input is at `when` hold. Links count in `cfg` like every other
+unchanged (the same input, output, `when`, `set` and `mode`), keeps its
+state, holding or not, and an input that stays configured unchanged keeps
+its reported level and a change under way; an output that no link holds
+any more is released (`LINK released`, by ascending output, also when it
+is no longer configured, and for every held output on `CFG CLEAR`); then
+the new or changed links whose input is at `when` hold. Links count in `cfg` like every other
 configuration line.
 
 ### 4.6 Tick, clock and safe state
@@ -916,11 +916,11 @@ R41 OK
 - The key is a random 32-byte secret shared by the device and the host,
   which keeps it per device `uid`.
 - `AUTH hmac` answers a fresh nonce of 16 bytes from a cryptographic random
-  source, as 32 hex digits.
-  The nonce is good for one proof on its connection until 60 s have
+  source, as 32 hex digits. The device keeps one nonce at a time, the last
+  it gave. It is good for one proof on its connection until 60 s have
   passed: the next command that carries a `proof` uses it up, whether the
-  proof is right or not, and a new `AUTH`, `HELLO` and the end of the
-  connection drop it.
+  proof is right or not, and a new `AUTH`, any valid `HELLO` and the end
+  of its connection drop it.
 - The protected action carries the field `proof=<64 hex digits>`:
   HMAC-SHA256 with the key over the nonce's 16 bytes, then the `uid` as
   `HELLO` gives it, a `\n`, and the text of the action, each of its lines
