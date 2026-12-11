@@ -24,7 +24,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 - **Capabilities, not models.** The device says what it can do (section 6).
   The host uses only what is reported.
 - **No pass gets lost.** Events carry sequence numbers; the host
-  acknowledges them; the device keeps unacknowledged events in a ring buffer
+  acknowledges them; the device keeps unacknowledged events in a buffer
   and sends them again when asked, or after a short break in the connection.
 - **Safe state.** A device that hears nothing from the host for a while
   switches every output to its safe level and stops the cars (e.g. track
@@ -63,12 +63,14 @@ read the same).
 | `T` | device → host | Tick: `T <time>`, the device clock now. Not numbered, not buffered. |
 | `L` | device → host | Log line: `L <level> "text"` with `level` one of `error`, `warn`, `info`, `debug`. Not numbered, not buffered; for diagnosis only. |
 
-**Checksum.** A line MAY end in a space, `*` and four upper-case hex digits:
+**Checksum.** A line ends in a space, `*` and four upper-case hex digits:
 CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF, no reflection,
 no final XOR; the check value of `123456789` is `29B1`) over every byte
-before that space. Hosts and devices MUST send it. A received line without a
-checksum MUST be accepted (so people can type commands); a line with a wrong
-checksum MUST be dropped.
+before that space. Hosts and devices MUST send it. A device MUST accept a
+line without a checksum too (so people can type commands); a host MUST drop
+a line from the device without one, since a line cut short could still
+read well. A line with a wrong checksum, also one in lower case or of
+another length, MUST be dropped.
 
 **Values.**
 
@@ -93,13 +95,23 @@ answered with `ERR unknown_command`. A host MUST acknowledge unknown events
 and otherwise ignore them. Within one major version, minor versions only
 add.
 
-**Repetition.** Commands set states rather than toggle them, so repeating one
-is harmless. A host that gets no final response within 1 s MAY send the same
-command again with the same number. The device keeps the response to the
-last command of the connection: a command with the same number as that one
-is answered with the same lines again and not carried out a second time
-(`HELLO` excepted, which is always carried out). A new connection, and
-`HELLO`, start with no last command (section 4.1).
+**Repetition.** A host sends a command only after the final response to the
+one before (`UPDATE DATA` excepted, section 8); `T`, `L` and `E` lines may
+come between the lines of a response. While a host waits for the final
+response to a command, it MAY send the command again with the same number
+(e.g. to send a line every second, section 4.6), and SHOULD do so once 1 s
+has passed since the last line it got for the command, or since sending
+it. It ignores lines for a command whose final response it has. The device
+keeps the response to the last command of the connection: a command with
+the same number as that one is not carried out a second time but answered
+with the same lines, or, for a command that changes nothing (`INFO`,
+`CAPS`, `PINS`, `IO`, `SETTINGS`, `PING`, `TIME`), with lines made afresh.
+Until the device has sent the final line of a command, the same number
+again is dropped. `HELLO` is always carried
+out (section 4.1). A new connection, and `HELLO`, start with no last
+command. A command sent again with a new number is carried out again,
+which is harmless for commands that set a state (`OUT`, `CFG IN`) but not
+for others (`CFG BEGIN`, `RESTART`).
 
 **Order.** The response to a command comes before any event the command
 causes (e.g. the `LINK released` events of `RELEASE`).
@@ -382,9 +394,11 @@ A2
   starts at `last + 1` from `HELLO`; a session that continues after a break
   (below) starts after the last event the host took in. `START`
   acknowledges every event before `s`; an `s` beyond `last + 1` counts as
-  `last + 1`. If `s` is older than the buffer, the response says
-  `lost=<count>` and the events start at the oldest buffered one.
-  Acknowledged events leave the buffer.
+  `last + 1`, and an `s` whose event was acknowledged before counts as the
+  first event not acknowledged. The response says `lost=<count>` when
+  events were dropped for a full buffer (below) after event `s − 1`: the
+  counts of the `LOST` events from `s` on and of the events dropped and
+  not yet reported.
 - `IN <pin> <level> <time>`: a configured input changed to `level`. A
   change begins at its first edge; an edge that comes less than `debounce`
   µs after the one before belongs to the same change, even if the level
@@ -396,29 +410,40 @@ A2
   event comes before the `LINK` events it causes, these in the order of
   the links in the configuration, as are the `LINK` events of a
   configuration that comes into force.
-- `LOST <count> <time>`: the buffer overflowed; `count` events were
-  dropped. The device buffers it once the buffer has room again; `time` is
-  then.
+- `LOST <count> <time>`: `count` events were dropped because the buffer
+  was full (below); `time` is when the device buffered this event.
 - `SAFE <time>`: the watchdog switched the outputs to the safe state
   (section 4.6), e.g. cut the track power. Buffered like every event, so a
   host that continues the session after a break learns when it happened.
 - `SETTING <key> <time>`: the setting `key` changed at the device other
   than by `SET END` (section 4.8).
 
-The host acknowledges at least every 250 ms while events arrive. If no event
-is acknowledged for 1 s while some are unacknowledged, the device sends
-again from the first unacknowledged; the second counts from the latest of
-`START`, the last acknowledgement that acknowledged something new, and the
-first sending of an event while all before it were acknowledged, and a
-whole second counts. An `A<s>` beyond the last event given acknowledges up
-to that one; an `N<s>` for an event already acknowledged is ignored. The
-ring buffer MUST hold at least 256 events.
+**Buffer.** The device numbers each event as it buffers it and keeps it
+until it is acknowledged; acknowledged events leave the buffer. The buffer
+MUST hold at least 256 events. When it is full, a new event is dropped: it
+gets no number, and the device counts it. As soon as there is room again,
+the device buffers `LOST` with that count, before any newer event. One
+place is kept for `SAFE`: any other event that would take the last free
+place is dropped too. The times of events need not rise with their
+numbers (an `IN` carries the time of its first edge).
 
-The host takes in every event exactly once and in order of its number: it
-drops numbers it already has, takes no event while an earlier one is
-missing, and asks with `N<s>` for the first missing one when it sees a gap
-or a line with a wrong checksum. It acknowledges events it does not know
-and otherwise ignores them.
+**Sending again.**
+
+- The host acknowledges at least every 250 ms while events arrive. An
+  `A<s>` beyond the last event given acknowledges up to that one.
+- If an event stays unacknowledged for 1 s, the device sends again from
+  the first unacknowledged one. The second counts from the latest of:
+  `START`; the last acknowledgement that acknowledged something new; the
+  last sending again, by this rule or for an `N`; and the first sending of
+  an event while all before it were acknowledged. A whole second counts.
+- `N<s>` makes the device send again from `s` on, at once. An `N` for an
+  event already acknowledged, or beyond the last event given, is ignored.
+- The host takes in every event exactly once and in order of its number:
+  it drops numbers it already has, takes no event while an earlier one is
+  missing, and asks with `N<s>` for the first missing one when it sees a
+  gap or drops a line (section 2), once for each gap; if event `s` has not
+  come 1 s later, it asks again. It acknowledges events it does not know
+  and otherwise ignores them.
 
 After a break, a host continues its session only if `HELLO` shows the
 `boot` and `cfg` of the session, a `last` not below the last event it took
@@ -471,11 +496,13 @@ configuration line.
 
 ### 4.6 Tick, clock and safe state
 
-- The device sends `T <time>` at least every 250 ms. The host takes it as
-  the device clock now and as a sign of life; after 1.5 s without any line
-  the connection counts as broken.
-- The host sends a line at least every second (`C<n> PING` if nothing else;
-  the response is `OK <time>`). After the watchdog time without a valid line
+- The device sends `T <time>` at least every 250 ms, also while it carries
+  out a command that takes long (e.g. storing). The host takes it as the
+  device clock now and as a sign of life; after 1.5 s without any line the
+  connection counts as broken.
+- The host sends a line at least every second (`C<n> PING` if nothing else,
+  whose response is `OK <time>`; while it waits for a response, the
+  command again with its number, section 2). After the watchdog time without a valid line
   from the host on the active connection (lines on others do not count,
   section 3), the device enters the safe state, reports it with the
   event `SAFE` and keeps buffering events. The host chooses the watchdog

@@ -1,7 +1,7 @@
 # START (section 4.4): events before it wait, it acknowledges those before
-# its number, says what was lost, and is clamped to the next event; HELLO
-# ends the session; acknowledgements beyond the last event and N for
-# acknowledged events change nothing.
+# its number, skips those acknowledged before, and is clamped to the next
+# event; HELLO ends the session; acknowledgements beyond the last event and
+# N for acknowledged events change nothing.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -37,7 +37,7 @@
 @edge 4 L 1500000
 > C8 START from=2
 < R8 LEVEL 4 L
-< R8 OK lost=3
+< R8 OK
 < E5 IN 4 L 1500000
 > A5
 > C9 HELLO 1
