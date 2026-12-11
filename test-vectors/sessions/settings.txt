@@ -1,0 +1,110 @@
+# Settings (section 4.8): the device lists them, the host changes several
+# at once, and those that wait for a restart say so until RESTART. This
+# device asks for authentication only to change its radios.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@setting radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+@setting wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
+@setting wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+@setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+@setting led_mode enum values=off,steady,blink value=steady label="Status LED" help="How the LED shows that a host is connected"
+@setting beeps set values=start,lap,end value=start,end label="Beeps"
+@setting demo bool value=0 label="Demo mode"
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+> C2 CAPS
+< R2 CAP io
+< R2 CAP settings
+< R2 OK
+> C3 SETTINGS
+< R3 SETTING radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+< R3 SETTING wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
+< R3 SETTING wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+< R3 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+< R3 SETTING led_mode enum values=off,steady,blink value=steady label="Status LED" help="How the LED shows that a host is connected"
+< R3 SETTING beeps set values=start,lap,end value=start,end label="Beeps"
+< R3 SETTING demo bool value=0 label="Demo mode"
+< R3 OK
+> C4 SETTINGS brightness
+< R4 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+< R4 OK
+> C5 SETTINGS volume
+< R5 ERR no_such_setting
+# Changes without a restart are in force at once.
+> C6 SET BEGIN
+< R6 OK
+> C7 SET brightness=80
+< R7 OK
+> C8 SET led_mode=blink
+< R8 OK
+# A later change of the same key replaces the earlier one.
+> C9 SET brightness=90
+< R9 OK
+> C10 SET END
+< R10 OK
+> C11 SETTINGS brightness
+< R11 SETTING brightness int min=0 max=100 step=10 unit=% value=90 label="LED brightness"
+< R11 OK
+# Changes that wait for a restart.
+> C12 SET BEGIN
+< R12 OK
+> C13 SET wifi_ssid="Track \"2\""
+< R13 OK
+> C14 SET wifi_password="hunter2hunter2"
+< R14 OK
+> C15 SET beeps=end,lap
+< R15 OK
+> C16 SET demo=1
+< R16 OK
+> C17 SET END
+< R17 OK restart=1
+> C18 SETTINGS
+< R18 SETTING radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+< R18 SETTING wifi_ssid text max=32 value="Track \"2\"" restart=1 pending=1 group="Radio" label="Wi-Fi network"
+< R18 SETTING wifi_password secret max=63 empty=0 restart=1 pending=1 group="Radio" label="Wi-Fi password"
+< R18 SETTING brightness int min=0 max=100 step=10 unit=% value=90 label="LED brightness"
+< R18 SETTING led_mode enum values=off,steady,blink value=blink label="Status LED" help="How the LED shows that a host is connected"
+< R18 SETTING beeps set values=start,lap,end value=lap,end label="Beeps"
+< R18 SETTING demo bool value=1 label="Demo mode"
+< R18 OK
+# Still waiting: every END says so until the restart.
+> C19 SET BEGIN
+< R19 OK
+> C20 SET beeps=
+< R20 OK
+> C21 SET END
+< R21 OK restart=1
+> C22 SETTINGS beeps
+< R22 SETTING beeps set values=start,lap,end value= label="Beeps"
+< R22 OK
+> C23 RESTART
+< R23 OK
+@disconnect
+@restart boot=11223344
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=11223344 cfg=0 last=0 auth=hmac
+> C2 SETTINGS
+< R2 SETTING radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+< R2 SETTING wifi_ssid text max=32 value="Track \"2\"" restart=1 group="Radio" label="Wi-Fi network"
+< R2 SETTING wifi_password secret max=63 empty=0 restart=1 group="Radio" label="Wi-Fi password"
+< R2 SETTING brightness int min=0 max=100 step=10 unit=% value=90 label="LED brightness"
+< R2 SETTING led_mode enum values=off,steady,blink value=blink label="Status LED" help="How the LED shows that a host is connected"
+< R2 SETTING beeps set values=start,lap,end value= label="Beeps"
+< R2 SETTING demo bool value=1 label="Demo mode"
+< R2 OK
+> C3 SET BEGIN
+< R3 OK
+> C4 SET demo=0
+< R4 OK
+> C5 SET END
+< R5 OK

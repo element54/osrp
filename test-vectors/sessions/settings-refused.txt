@@ -1,0 +1,123 @@
+# Changing settings (sections 4.8 and 7.3): lines refused one by one, a
+# spoiled collection, a collection dropped by HELLO and by the end of the
+# connection, and a secret over TCP. Nothing refused changes anything.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@setting radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
+@setting wifi_ssid text max=32 value="Basement" restart=1 group="Radio" label="Wi-Fi network"
+@setting wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+@setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+@setting led_mode enum values=off,steady,blink value=steady label="Status LED" help="How the LED shows that a host is connected"
+@setting beeps set values=start,lap,end value=start,end label="Beeps"
+@setting demo bool value=0 label="Demo mode"
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+# Nothing is being collected.
+> C2 SET brightness=80
+< R2 ERR not_configured
+> C3 SET END
+< R3 ERR not_configured
+# Each line checked alone; END answers the first refusal. Texts count
+# bytes: 32 characters with an é are 33 bytes.
+> C4 SET BEGIN
+< R4 OK
+> C5 SET volume=3
+< R5 ERR no_such_setting
+> C6 SET demo=2
+< R6 ERR bad_args
+> C7 SET demo=yes
+< R7 ERR bad_args
+> C8 SET brightness=110
+< R8 ERR bad_args
+> C9 SET brightness=85
+< R9 ERR bad_args
+> C10 SET brightness=-10
+< R10 ERR bad_args
+> C11 SET brightness
+< R11 ERR bad_args
+> C12 SET led_mode=fast
+< R12 ERR bad_args
+> C13 SET beeps=start,bell
+< R13 ERR bad_args
+> C14 SET beeps=lap,lap
+< R14 ERR bad_args
+> C15 SET wifi_ssid="Bahn im Kéller unter den Garagen"
+< R15 ERR too_long
+> C16 SET radios=ble
+< R16 ERR auth_required
+> C17 SET brightness=80
+< R17 OK
+> C18 SET END
+< R18 ERR no_such_setting
+> C19 SET END
+< R19 ERR not_configured
+> C20 SETTINGS brightness
+< R20 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+< R20 OK
+# Authentication is checked before the value.
+> C21 SET BEGIN
+< R21 OK
+> C22 SET radios=bell
+< R22 ERR auth_required
+# BEGIN while collecting starts afresh.
+> C23 SET BEGIN
+< R23 OK
+> C24 SET beeps=end,start
+< R24 OK
+> C25 SET wifi_ssid="Bahn im Kéller unter der Garage"
+< R25 OK
+> C26 SET END
+< R26 OK restart=1
+> C27 SETTINGS beeps
+< R27 SETTING beeps set values=start,lap,end value=start,end label="Beeps"
+< R27 OK
+> C28 SETTINGS wifi_ssid
+< R28 SETTING wifi_ssid text max=32 value="Bahn im Kéller unter der Garage" restart=1 pending=1 group="Radio" label="Wi-Fi network"
+< R28 OK
+# HELLO drops what is collected.
+> C29 SET BEGIN
+< R29 OK
+> C30 SET brightness=0
+< R30 OK
+> C31 HELLO 1
+< R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+> C32 SET END
+< R32 ERR not_configured
+# So does the end of the connection.
+> C33 SET BEGIN
+< R33 OK
+> C34 SET brightness=0
+< R34 OK
+@disconnect
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+> C2 SET END
+< R2 ERR not_configured
+> C3 SETTINGS brightness
+< R3 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+< R3 OK
+# A secret is refused over TCP, whatever its value.
+@disconnect
+@connect tcp
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+> C2 SET BEGIN
+< R2 OK
+> C3 SET wifi_password=
+< R3 ERR insecure_link
+> C4 SET brightness=0
+< R4 OK
+> C5 SET END
+< R5 ERR insecure_link
+> C6 SETTINGS wifi_password
+< R6 SETTING wifi_password secret max=63 empty=1 restart=1 group="Radio" label="Wi-Fi password"
+< R6 OK
