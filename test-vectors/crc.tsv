@@ -7,4 +7,4 @@ B915	A
 4D7A	E12 IN 4 L 18350211
 B8FA	L warn "Buffer 80 % full"
 C9D5	T 18446744073709551615
-5036	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=0 last=0
+5116	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0

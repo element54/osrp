@@ -19,7 +19,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=0 last=0 auth=hmac
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 auth=hmac
 > C2 CAPS
 < R2 CAP io
 < R2 CAP settings
@@ -92,7 +92,7 @@
 @at 1000000
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=11223344 cfg=0 last=0 auth=hmac
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=11223344 cfg=none last=0 auth=hmac
 > C2 SETTINGS
 < R2 SETTING radios set values=wifi,ble value=wifi,ble auth=1 restart=1 group="Radio" label="Radios"
 < R2 SETTING wifi_ssid text max=32 value="Track \"2\"" restart=1 group="Radio" label="Wi-Fi network"

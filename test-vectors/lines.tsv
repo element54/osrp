@@ -11,12 +11,12 @@
 # bad_quote, too_long (over 255 bytes). Lines with a checksum are signed as
 # a sender must; "unsigned" lines have none and must be accepted.
 ok	C1 HELLO 1 *8B10	C	1	HELLO|1
-ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=9A3E last=0 *F073	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|cfg=9A3E|last=0
+ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 *BC25	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|cfg=024A23FEB0AF9C01|last=0
 ok	R2 CAP io *B571	R	2	CAP|io
 ok	R3 PIN 4 GPIO4 in,out,pullup,pulldown *A029	R	3	PIN|4|GPIO4|in,out,pullup,pulldown
 ok	C5 CFG IN 4 pull=up debounce=500 *B784	C	5	CFG|IN|4|pull=up|debounce=500
 ok	C7 CFG OUT 6 init=H safe=L *3B3A	C	7	CFG|OUT|6|init=H|safe=L
-ok	R10 OK cfg=51C7 *6215	R	10	OK|cfg=51C7
+ok	R10 OK cfg=9BDFC976DB57CED0 *4342	R	10	OK|cfg=9BDFC976DB57CED0
 ok	C11 START from=1 *26BD	C	11	START|from=1
 ok	R11 LEVEL 4 H *E76E	R	11	LEVEL|4|H
 ok	E1 IN 4 L 1734550 *5197	E	1	IN|4|L|1734550
