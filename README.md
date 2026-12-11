@@ -316,6 +316,8 @@ A2
 - `SAFE <time>`: the watchdog switched the outputs to the safe state
   (section 4.6), e.g. cut the track power. Buffered like every event, so a
   host that continues the session after a break learns when it happened.
+- `SETTING <key> <time>`: the setting `key` changed at the device other
+  than by `SET END` (section 4.8).
 
 The host acknowledges at least every 250 ms while events arrive. If no event
 is acknowledged for 1 s while some are unacknowledged, the device sends
@@ -516,12 +518,22 @@ the capability `persist` (which is about the configuration and the name).
 A device that cannot reports `CAP settings volatile=1`: its settings go
 back to the firmware's defaults at every start, and none has `restart=1`.
 
-**Changes from elsewhere.** Settings may change at the device itself (e.g.
-reset by holding a button) or by another host. OSRP 1.0 has no event for
-that: a host SHOULD read `SETTINGS` again after every `HELLO`, before it
-shows or changes them, and not keep them from an earlier session. A
-later version may add an event for such changes and a checksum of the
-settings in `HELLO`, as `cfg` is for the configuration.
+**Changes from elsewhere.** Settings may change at the device itself, by
+a button, a reset at the device or the firmware's own logic, or by another
+host. A host SHOULD read `SETTINGS` again after every `HELLO`, before it
+shows or changes them, and not keep them from an earlier session.
+
+When a stored value changes other than by `SET END`, the device enters the
+event `SETTING <key> <time>` (section 4.4), one for each setting that
+changed, in the order `SETTINGS` lists them; `time` is when the change was
+made, on the device clock. The event has no value, so a secret never shows
+in it: the host reads the setting again with `SETTINGS <key>`. It is
+buffered like every event, also while no host is connected; a new session
+starts after it (section 4.4), and the host reads every setting after
+`HELLO` anyway. A pending value that comes into force at a restart is no
+change: the new `boot` tells the host to read again. A later version may
+add a checksum of the settings in `HELLO`, as `cfg` is for the
+configuration.
 
 Settings are apart from the configuration: `cfg` in `HELLO` does not cover
 them, and `CFG CLEAR` and `KEY clear` leave them as they are.
@@ -575,7 +587,7 @@ acknowledgement and sending again, and ticks.
 | `cars` | recognises car ids at sensors; `max=<highest id>` | `CFG SENSOR`, `CAR` |
 | `halt` | stops and releases every car at once | `DRIVE` |
 | `lights` | runs start lights of its own | `LIGHTS`, `GO`, `FALSESTART` |
-| `settings` | settings the device describes and the host changes (section 4.8); `volatile=1` if they are not kept across restarts | `SETTINGS`, `SET`, `RESTART`; `AUTH`, `KEY` with a setting marked `auth=1` |
+| `settings` | settings the device describes and the host changes (section 4.8); `volatile=1` if they are not kept across restarts | `SETTINGS`, `SET`, `RESTART`, `SETTING` (event); `AUTH`, `KEY` with a setting marked `auth=1` |
 
 Reserved for later versions: `car_settings` (speed, brake and fuel per car),
 `telemetry` (throttle values, not buffered), `sync_out`/`sync_in` (section

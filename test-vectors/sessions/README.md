@@ -31,6 +31,7 @@ Every line a host or device sends MUST carry a correct checksum.
 | `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist]` | Make the device with this identity; with `persist` it can store its configuration and name. It starts without a key (section 7.2). | — |
 | `@pin <id> <label> <caps>` | The device offers this pin, as `PINS` lists it, in this order. | — |
 | `@setting <key> <type> …` | The device has this setting (capability `settings`), as `SETTINGS` lists it at first, in this order; stored settings stay across restarts. | — |
+| `@change <key>=<value> …` | These settings change at the device itself (e.g. by a button), all at once at the clock's time; values as in `SET` (section 4.8), an empty one clears a secret. | — |
 | `@nonce <hex>` | The device gives this nonce at the next `AUTH hmac` (section 7.1), instead of a random one. | — |
 | `@level <pin> H\|L` | The pin reads this level from now on. Every pin reads `H` unless set. | — |
 | `@at <µs>` | The device clock moves to `<µs>` (never back) and the device does what is due then. | The device clock moves to `<µs>`. |
