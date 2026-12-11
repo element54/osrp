@@ -1,0 +1,55 @@
+# Power-up with a stored configuration (sections 4.3, 4.5, 4.6): the device
+# starts in the safe state (SAFE power) and its links act at once: a button
+# down at power-up holds its output.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 persist
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 46 debounce=0
+< R3 OK
+> C4 CFG OUT 6 init=H safe=L
+< R4 OK
+> C5 CFG LINK 46 6 when=L set=L
+< R5 OK
+> C6 CFG WATCHDOG 2000
+< R6 OK
+> C7 CFG END save=1
+< R7 OK cfg=BECC2B121797E632
+@out 6 L
+@disconnect
+@level 46 L
+@restart boot=0C0FFEE0
+@out 6 L
+@at 1000000
+@connect
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=0C0FFEE0 conn=0 safe=1 held=0
+> C2 HELLO 1
+< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=0C0FFEE0 cfg=BECC2B121797E632 last=2 conn=1 session=5E55000000000002 safe=1
+> C3 START from=1
+< R3 LEVEL 46 L
+< R3 OK
+< E1 SAFE 0 power
+< E2 LINK 6 held 0
+> A2
+> C4 OUT 6=H
+< R4 OK
+@out 6 L
+@edge 46 H 1100000
+< E3 IN 46 H 1100000
+> A3
+> C5 RELEASE 6
+< R5 OK
+< E4 LINK 6 released 1100000
+@out 6 H
+> A4

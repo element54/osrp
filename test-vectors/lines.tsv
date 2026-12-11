@@ -14,7 +14,7 @@
 # a sender must; "unsigned" lines have none, which a device must accept and
 # a host must drop from a device (section 2).
 ok	C1 HELLO 1 *8B10	C	1	HELLO|1
-ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 conn=1 session=3B9F0C21D4E87A65 safe=0 *8A77	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|cfg=024A23FEB0AF9C01|last=0|conn=1|session=3B9F0C21D4E87A65|safe=0
+ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 conn=1 session=3B9F0C21D4E87A65 safe=1 *9A56	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|cfg=024A23FEB0AF9C01|last=0|conn=1|session=3B9F0C21D4E87A65|safe=1
 ok	R2 CAP io *B571	R	2	CAP|io
 ok	R3 PIN 4 GPIO4 in,out,pullup,pulldown *A029	R	3	PIN|4|GPIO4|in,out,pullup,pulldown
 ok	C5 CFG IN 4 pull=up debounce=500 *B784	C	5	CFG|IN|4|pull=up|debounce=500

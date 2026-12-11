@@ -1,8 +1,9 @@
 # The buffer (section 4.4): a full buffer drops new events, unnumbered,
 # keeping its last place for SAFE; LOST reports them once there is room;
 # lost= counts them for START, from the dropped ones not yet reported and
-# the LOST events from s on; N for events acknowledged or not given yet is
-# ignored. This device's buffer holds 256 events.
+# the LOST events from s on; a second SAFE that finds the kept place
+# taken is dropped and counted too; N for events acknowledged or not given
+# yet is ignored. This device's buffer holds 256 events.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 buffer=256
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -291,12 +292,20 @@
 @at 3000000
 @out 6 L
 @edge 4 H 3001000
-@at 3100000
-> C8 HELLO 1
-< R8 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=256 conn=2 session=5E55000000000002 safe=1
-> C9 START from=1
-< R9 LEVEL 4 H
-< R9 OK lost=3
+# The host switches the output on again; when the watchdog strikes once
+# more, its SAFE finds the kept place taken and is dropped and counted.
+> C8 OUT 6=H
+< R8 OK
+@out 6 H
+@at 5000999
+@at 5001000
+@out 6 L
+@at 5100000
+> C9 HELLO 1
+< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=256 conn=2 session=5E55000000000002 safe=1
+> C10 START from=1
+< R10 LEVEL 4 H
+< R10 OK lost=4
 < E1 IN 4 L 1001000
 < E2 IN 4 H 1002000
 < E3 IN 4 L 1003000
@@ -555,17 +564,17 @@
 < E256 SAFE 3000000 watchdog
 # Room again: LOST comes first.
 > A10
-< E257 LOST 3 3100000
+< E257 LOST 4 5100000
 # A session that starts at the LOST event counts it in lost=.
-> C10 HELLO 1
-< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=257 conn=3 session=5E55000000000003 safe=1
-> C11 START from=257
-< R11 LEVEL 4 H
-< R11 OK lost=3
-< E257 LOST 3 3100000
+> C11 HELLO 1
+< R11 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=257 conn=3 session=5E55000000000003 safe=1
+> C12 START from=257
+< R12 LEVEL 4 H
+< R12 OK lost=4
+< E257 LOST 4 5100000
 > A257
-@edge 4 L 3200000
-< E258 IN 4 L 3200000
+@edge 4 L 5200000
+< E258 IN 4 L 5200000
 # N for an event acknowledged, or beyond the last, is ignored.
 > N5
 > N259

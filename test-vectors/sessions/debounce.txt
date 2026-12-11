@@ -1,6 +1,7 @@
 # Debouncing (section 4.4): a change carries the time of its first edge,
 # bounces within the debounce time belong to it, a pulse too short is not
-# reported, and an input without debounce reports at once.
+# reported, an input without debounce reports at once, and an unchanged
+# input keeps a change under way across a new configuration.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -57,3 +58,19 @@
 @at 2501300
 < E4 IN 4 L 2500000
 > A4
+# A configuration that keeps the input's line unchanged keeps a change under
+# way: it is reported 500 µs after its first edge all the same.
+@edge 4 H 2600000
+@at 2600200
+> C7 CFG BEGIN
+< R7 OK
+> C8 CFG IN 4 pull=up debounce=500
+< R8 OK
+> C9 CFG IN 5 pull=up debounce=0
+< R9 OK
+> C10 CFG END
+< R10 OK cfg=0F8ED0E2FBB3BF6E
+@at 2600499
+@at 2600500
+< E5 IN 4 H 2600000
+> A5

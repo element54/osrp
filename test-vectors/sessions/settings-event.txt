@@ -62,7 +62,7 @@
 > C8 SETTINGS radios
 < R8 SETTING radios set values=wifi,ble value=ble auth=1 restart=1 pending=1 group="Radio" label="Radios"
 < R8 OK
-# While no host is connected the event is buffered.
+# The host goes away; what it misses stays buffered.
 @disconnect
 @at 1500000
 @change brightness=10

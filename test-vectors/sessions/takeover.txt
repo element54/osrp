@@ -1,9 +1,9 @@
 # Taking over (section 3): on a connection that is not active only INFO
 # and HELLO are answered, and other lines neither act nor feed the
 # watchdog; INFO tells whether a host holds the device; a HELLO on another
-# connection takes over, puts the outputs in the safe state until the new
-# host's OUT, and ends the connection before (a serial link stays open but
-# not active); conn counts every HELLO.
+# connection puts the outputs in the safe state until the new host's OUT
+# (SAFE hello) and ends the connection before (a serial link stays open
+# but not active); conn counts every HELLO.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown

@@ -81,3 +81,18 @@
 < R30 OK cfg=FB3873FE09B7AD72
 @out 6 L
 @out 7 H
+# An output whose safe level changes counts as new: it starts at its init.
+> C31 CFG BEGIN
+< R31 OK
+> C32 CFG IN 4
+< R32 OK
+> C33 CFG OUT 6 init=H safe=H
+< R33 OK
+> C34 CFG OUT 7 init=H safe=L
+< R34 OK
+> C35 CFG WATCHDOG 3000
+< R35 OK
+> C36 CFG END
+< R36 OK cfg=5157F27898E18B72
+@out 6 H
+@out 7 H
