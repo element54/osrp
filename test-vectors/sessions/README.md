@@ -22,13 +22,13 @@ Lines after `>`, `<` and `<-` are written without their checksum; the one
 who sends them adds it. They are compared as read (section 2): kind, number
 and fields, quoted strings unquoted. So `name=` and `name=""` are the same.
 The text an `ERR` line may carry after its code is not compared.
+Every line a host or device sends MUST carry a correct checksum.
 
 The `session=` of a `HELLO` response is random (section 4.1), so the file's
 value stands for the device's: a device test checks that it is 16
 upper-case hex digits, new where the file's value is new and the same
-where the file's is the same, and puts the device's value wherever the
+where the file's is the same within one start of the device, and puts the device's value wherever the
 file uses its value later (`resume=`); a host test sends the file's.
-Every line a host or device sends MUST carry a correct checksum.
 
 ## Directives
 
