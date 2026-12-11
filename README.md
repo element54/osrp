@@ -579,8 +579,9 @@ pin they name is fine, and answer the first that applies of `bad_args`
 microseconds and even while the host is busy or gone, e.g. a chaos button
 that cuts the track power at once. When the debounced input reaches `when`,
 the device sets the output to `set` and *holds* it; so it does when a
-configuration comes into force while the input already is at `when` (the
-level it reads then, without waiting for `debounce`):
+configuration comes into force while the input's reported level already
+is `when` (below; for an input new in the configuration the level it reads
+then, without waiting for `debounce`):
 
 - `mode=latch` (a button): the link holds the output until the host sends
   `RELEASE <output> …`.
@@ -609,16 +610,16 @@ held, or not held at all, is left as it is, without an event, and
 
 When a configuration comes into force, an input whose `CFG IN` line stays
 the same keeps its reported level and a change under way; any other input
-starts at the level it reads. A link that is also in the new one,
-unchanged (the same input, output, `when`, `set` and `mode`, and its input
-and output lines unchanged too), keeps its state, holding or not; every
-other link of the new configuration holds if its input's reported level is
-`when`. Then an output that no link holds any more is released, as by
-`RELEASE` (`LINK released`, by ascending output, also when it is no longer
-configured, and for every held output on `CFG CLEAR`), and an output held
-now but not before is held (`LINK held`, in the order of the links); an
-output held before and after gives no event. Links count in `cfg` like
-every other configuration line.
+starts at the level it reads. A link that is also in the new one, unchanged
+(the same input, output, `when`, `set` and `mode`, and its input and output
+lines unchanged too), keeps its state, holding or not; every other link of
+the new configuration holds if its input's reported level is `when`. Then
+an output that no link holds any more is released and takes its wanted
+level, as on `RELEASE` (`LINK released`, by ascending output, also when it
+is no longer configured, and for every held output on `CFG CLEAR`), and an
+output held now but not before is held (`LINK held`, in the order of the
+links); an output held before and after gives no event. Links count in
+`cfg` like every other configuration line.
 
 ### 4.6 Tick, clock and safe state
 
