@@ -43,20 +43,21 @@
 < R11 LEVEL 5 H
 < R11 OK
 @edge 4 L 1500000
-@at 1501000
+@at 1500499
+@at 1500500
 < E1 IN 4 L 1500000
 @edge 4 H 1600000
-@at 1601000
+@at 1600500
 < E2 IN 4 H 1600000
 # One second after E1 was first sent, both come again.
-@at 2500999
-@at 2501000
+@at 2500499
+@at 2500500
 < E1 IN 4 L 1500000
 < E2 IN 4 H 1600000
 > A1
 # One second after that acknowledgement, the rest comes again.
-@at 3500999
-@at 3501000
+@at 3500499
+@at 3500500
 < E2 IN 4 H 1600000
 > A2
 @taken 1 2

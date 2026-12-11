@@ -134,3 +134,48 @@
 @out 6 L
 @out 7 L
 > A11
+# A refused OUT does not end the safe state.
+> C4 OUT 9=H
+< R4 ERR no_such_pin
+@out 6 L
+@out 7 L
+# Nor does CFG CLEAR: a new configuration keeps its outputs safe.
+> C5 CFG CLEAR
+< R5 OK
+> C6 CFG BEGIN
+< R6 OK
+> C7 CFG OUT 6 init=H safe=L
+< R7 OK
+> C8 CFG WATCHDOG 1500
+< R8 OK
+> C9 CFG END
+< R9 OK cfg=52DCD400ACBD0C20
+@out 6 L
+# The watchdog strikes exactly when its time is up: 1500 ms ...
+> C10 OUT 6=H
+< R10 OK
+@out 6 H
+@at 9499999
+@out 6 H
+@at 9500000
+< E12 SAFE 9500000 watchdog
+@out 6 L
+> A12
+> C11 CFG BEGIN
+< R11 OK
+> C12 CFG OUT 6 init=H safe=L
+< R12 OK
+> C13 CFG WATCHDOG 600000
+< R13 OK
+> C14 CFG END
+< R14 OK cfg=83BEE6BCC17C420F
+# ... and 600000 ms.
+> C15 OUT 6=H
+< R15 OK
+@out 6 H
+@at 609499999
+@out 6 H
+@at 609500000
+< E13 SAFE 609500000 watchdog
+@out 6 L
+> A13
