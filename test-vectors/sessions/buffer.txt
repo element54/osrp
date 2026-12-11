@@ -14,7 +14,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 4 debounce=0
@@ -291,7 +291,7 @@
 @edge 4 H 3001000
 @at 3100000
 > C7 HELLO 1
-< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=256 conn=2
+< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=256 conn=2 session=5E55000000000002 safe=1
 > C8 START from=1
 < R8 LEVEL 4 H
 < R8 OK lost=3
@@ -550,13 +550,13 @@
 < E253 IN 4 L 1253000
 < E254 IN 4 H 1254000
 < E255 IN 4 L 1255000
-< E256 SAFE 3000000
+< E256 SAFE 3000000 watchdog
 # Room again: LOST comes first.
 > A10
 < E257 LOST 3 3100000
 # A session that starts at the LOST event counts it in lost=.
 > C9 HELLO 1
-< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=257 conn=3
+< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=257 conn=3 session=5E55000000000003 safe=1
 > C10 START from=257
 < R10 LEVEL 4 H
 < R10 OK lost=3

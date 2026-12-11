@@ -13,7 +13,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 4 debounce=0
@@ -24,10 +24,10 @@
 > C4 CFG END
 < R4 OK cfg=28B9C239B8590647
 > C5 HELLO 1
-< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2 session=5E55000000000002 safe=0
 # Sent again at once, HELLO is carried out again but counts no conn.
 > C5 HELLO 1
-< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2 session=5E55000000000002 safe=0
 > C6 START from=1
 < R6 LEVEL 4 H
 < R6 OK

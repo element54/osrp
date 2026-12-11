@@ -12,7 +12,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 129
@@ -23,7 +23,7 @@
 > C5 CFG END
 < R5 ERR bad_args
 > C6 HELLO 1
-< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2
+< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=0
 # Nothing is being collected any more.
 > C7 CFG IN 4
 < R7 ERR not_configured
@@ -58,7 +58,7 @@
 > C21 CFG END
 < R21 ERR no_such_pin
 > C22 HELLO 1
-< R22 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=3
+< R22 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=3 session=5E55000000000003 safe=0
 @out 6 H
 # Lines fine alone, wrong together.
 > C23 CFG BEGIN
@@ -78,7 +78,7 @@
 > C30 CFG END
 < R30 ERR not_configured
 > C31 HELLO 1
-< R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=4
+< R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=4 session=5E55000000000004 safe=0
 # Storing needs the capability persist.
 > C32 CFG BEGIN
 < R32 OK
@@ -87,7 +87,7 @@
 > C34 CFG END save=1
 < R34 ERR unsupported
 > C35 HELLO 1
-< R35 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=5
+< R35 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=5 session=5E55000000000005 safe=0
 # BEGIN while collecting starts afresh.
 > C36 CFG BEGIN
 < R36 OK
@@ -122,7 +122,7 @@
 > C47 CFG CLEAR
 < R47 OK
 > C48 HELLO 1
-< R48 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=1 conn=6
+< R48 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=1 conn=6 session=5E55000000000006 safe=1
 # A field a configuration line does not define, or one given twice, is
 # refused; fields CFG END does not know are ignored.
 > C49 CFG BEGIN

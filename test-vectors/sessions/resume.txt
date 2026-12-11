@@ -1,0 +1,78 @@
+# Resuming (sections 3 and 4.1): a host comes back on a new TCP connection
+# while the device still holds the old one; with its session it is no
+# takeover, the outputs stay on. A stale session is refused and changes
+# nothing. A TCP connection that breaks is no longer active: held=0, what
+# it collected is gone, and the watchdog strikes; BYE ends the session.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect tcp
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 debounce=0
+< R3 OK
+> C4 CFG OUT 6 init=H safe=L
+< R4 OK
+> C5 CFG WATCHDOG 2000
+< R5 OK
+> C6 CFG END
+< R6 OK cfg=DE972373CD506DAF
+@out 6 H
+> C7 START from=1
+< R7 LEVEL 4 H
+< R7 OK
+@edge 4 L 1500000
+< E1 IN 4 L 1500000
+> A1
+# The host's link fails without the device noticing; the host comes back.
+@at 2000000
+@connect tcp b
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 safe=0 held=1
+> C2 HELLO 1 resume=5E55000000000001
+< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=1 conn=2 session=5E55000000000002 safe=0
+@closed main
+@out 6 H
+> C3 START from=2
+< R3 LEVEL 4 L
+< R3 OK
+# Another connection with the old session is refused; b stays active.
+@connect tcp c
+> C1 HELLO 1 resume=5E55000000000001
+< R1 ERR no_session
+> C2 INFO
+< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=0 held=1
+@use b
+> C4 CFG BEGIN
+< R4 OK
+# b breaks: the device notices. Nobody holds it, the collection is gone,
+# and the watchdog strikes 2 s after b's last line.
+@disconnect b
+@use c
+> C3 INFO
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=0 held=0
+@at 3999999
+@at 4000000
+@out 6 L
+> C4 HELLO 1 resume=5E55000000000002
+< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=2 conn=3 session=5E55000000000003 safe=1
+> C5 CFG END
+< R5 ERR not_configured
+> C6 START from=2
+< R6 LEVEL 4 L
+< R6 OK
+< E2 SAFE 4000000 watchdog
+> A2
+> C7 BYE
+< R7 OK
+# BYE ends the session: it cannot be resumed.
+> C8 HELLO 1 resume=5E55000000000003
+< R8 ERR no_session

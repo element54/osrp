@@ -1,5 +1,6 @@
 # The connection breaks; the device keeps its events, cuts the power when
-# the watchdog strikes, and the host goes on where it stopped (section 4.4).
+# the watchdog strikes, and the host resumes its session where it stopped
+# (section 4.4), taking in every event before it sets the outputs.
 @for device host
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -11,7 +12,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=0
 > C2 CAPS
 < R2 CAP io
 < R2 OK
@@ -57,15 +58,15 @@
 @out 7 L
 @at 4000000
 @connect
-> C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=4 conn=2
+> C1 HELLO 1 resume=5E55000000000001
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=4 conn=2 session=5E55000000000002 safe=1
 > C2 START from=2
 < R2 LEVEL 4 L
 < R2 LEVEL 5 H
 < R2 OK
 < E2 IN 4 H 1700000
 < E3 IN 4 L 1800000
-< E4 SAFE 3501000
+< E4 SAFE 3501000 watchdog
 > A4
 @taken 1 2 3 4
 > C3 OUT 6=H 7=H
