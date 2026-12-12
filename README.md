@@ -329,20 +329,21 @@ R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D
 | `conn` | The number of valid `HELLO`s since the device started, resumes included, from 1 (after 2³²−1 comes 1 again); a `HELLO` sent again (below) counts none. A host whose `conn` went up by more than one since its own `HELLO` before knows that the session was resumed or a new one begun in between. |
 | `session` | The id of the session, 16 upper-case hex digits from a cryptographic random source: a new one with every valid `HELLO` but one sent again, also with every resume (below). The host keeps the last one it got, to resume. |
 | `safe` | `1` while the device is in the safe state (section 4.6), for every part of it, else `0`. |
+| `trial` | Only with the capability `update`, and then always: `1` while the firmware running was applied by `UPDATE APPLY` and is on trial, so that a restart now would start the firmware before it; else `0` (section 8). |
 | `auth` | The authentication methods the device offers, e.g. `hmac` (section 7); missing for none. |
 
 The device sends the fields in the order of this table; the response MUST
-fit in 255 bytes (with these limits it takes at most 238). A device without
+fit in 255 bytes (with these limits it takes at most 246). A device without
 a session is in the safe state (section 4.6), so a new session begins in it:
 the response to a `HELLO` without `resume=` says `safe=1`. A `HELLO` *sent
 again* is the same line as a valid `HELLO` before it, byte for byte but for
 the checksum, on the connection that `HELLO` made active and that still is,
 with no other line that counts on it and no valid `HELLO` on any
 connection since (section 2). It is answered with the same `session` and
-`conn`, and `safe` and `last` as they are now, and changes nothing else (it
-is a line that counts all the same), also while the session it began or
-resumed exists. Every other `HELLO` is checked as new, also one after a
-refused `HELLO`.
+`conn`, and `safe`, `last` and `trial` as they are now, and changes nothing
+else (it is a line that counts all the same), also while the session it
+began or resumed exists. Every other `HELLO` is checked as new, also one
+after a refused `HELLO`.
 
 **One session.** The device has at most one session. While it has one, it
 answers a `HELLO` without `resume=` that is not sent again with
@@ -379,7 +380,9 @@ R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D
 Its fields, in this order, mean what they mean in `HELLO` (`conn` is that
 of the last valid `HELLO`, `0` before any); `held` is `1` while the device
 has a session, whether a connection is active or not, so that a `HELLO`
-without `resume=` would be refused with `held`, else `0`.
+without `resume=` would be refused with `held`, else `0`. A device with the
+capability `update` adds `trial` after `held`, as it is at that moment
+(section 8). A host treats a missing `trial` as `0`.
 
 **Resuming.** `HELLO 1 resume=<session>` continues the host's own session
 on the same connection or a new one, e.g. after a TCP or Bluetooth LE
@@ -960,7 +963,7 @@ the event `LOST`), ticks and log lines (`T`, `L`).
 | --- | --- | --- |
 | `io` | configurable inputs and outputs (analog tracks: sensors, relays, buttons, lamps), with links between them | `PINS`, `CFG BEGIN/END/CLEAR/WATCHDOG`, `CFG IN/OUT/LINK`, `IN`, `LINK`, `SAFE`, `OUT`, `RELEASE`, `IO` |
 | `persist` | stores its configuration and name | `CFG END save=1`, `NAME "…"` |
-| `update` | firmware update over the connection (section 8), with a proof; `max=<bytes>` | `UPDATE …`, `AUTH`, `KEY` |
+| `update` | firmware update over the connection (section 8), with a proof; `max=<bytes>`; `trial` in `HELLO` and `INFO` | `UPDATE …`, `AUTH`, `KEY` |
 | `bootloader` | restarts into its maker's bootloader (section 8), with a proof | `BOOTLOADER`, `AUTH`, `KEY` |
 | `cars` | recognises car ids at sensors; `max=<highest id>` | `PINS`, `CFG BEGIN/END/CLEAR/WATCHDOG`, `CFG SENSOR`, `CAR` |
 | `halt` | stops and releases every car at once, and stops them in the safe state | `CFG BEGIN/END/CLEAR/WATCHDOG`, `DRIVE`, `SAFE` |
@@ -1159,8 +1162,8 @@ authentication rather than failing silently.
 Only with a proof (section 7.1), and only while no race runs: a host MUST
 NOT update a device while it runs a race, which the device cannot know.
 The device writes the new image to a second slot and switches only after
-checking it; if the new firmware fails to start, it falls back to the old
-one.
+checking it; the new firmware then runs *on trial* until the device keeps
+it, and until then any restart falls back to the firmware before (below).
 
 ```
 C29 AUTH hmac
@@ -1176,6 +1179,19 @@ C41 UPDATE END
 R41 OK
 C42 UPDATE APPLY
 R42 OK
+```
+
+After the restart, the host greets the new firmware and holds its session
+until the device has kept it:
+
+```
+C1 HELLO 1
+R1 OK proto=1.0 fw=0.2.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=A41C07D2 cfg=024A23FEB0AF9C01 last=1 conn=1 session=6E0B93F1C2D84A57 safe=1 trial=1 auth=hmac
+C2 PING
+R2 OK 1250000
+…
+C31 INFO
+R31 OK proto=1.0 fw=0.2.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=A41C07D2 conn=1 safe=1 held=1 trial=0
 ```
 
 - `BEGIN size=<bytes> sha256=<hex> [version=<v>] proof=<proof>` binds the
@@ -1200,11 +1216,45 @@ R42 OK
 - `APPLY`, once `END` answered `OK`, checks the SHA-256 of the image as
   written once more (`ERR update_failed` if it differs, the update ends),
   answers `OK`, then the device enters the safe state and restarts with
-  the new firmware, which has a new `boot` and reports its new `fw` in
-  `HELLO`. It needs no proof of its own, since only the image that `BEGIN`
-  proved can be applied.
+  the new firmware, which has a new `boot`, reports its new `fw` in
+  `HELLO` and runs on trial (below). It needs no proof of its own, since
+  only the image that `BEGIN` proved can be applied.
 - `DATA`, `END` and `APPLY` without an update under way, and `APPLY`
   before `END` answered `OK`, are `not_configured`.
+
+**Trial.** A firmware that `UPDATE APPLY` started runs on trial until the
+device *keeps* it; `trial` in `HELLO` and `INFO` (section 4.1) says which:
+
+- `trial=1` from the first start of a firmware applied by `UPDATE APPLY`
+  until the device keeps it. Until then every restart, whatever its cause
+  (power, `RESTART`, `UPDATE APPLY`, `BOOTLOADER`, a crash), starts the
+  firmware before it again: a new `boot` and the `fw` before.
+- `trial=0` once the device has kept it, from that moment on and in every
+  answer after it, until the next `UPDATE APPLY`; and always for a
+  firmware that was not applied so. A device whose new firmware is kept at
+  once, without a trial, always reports `trial=0`. It never goes from `0`
+  to `1` but by a restart after `UPDATE APPLY`.
+- When the device keeps a firmware is its own rule, which its firmware
+  documents. A host may rely on this much: the device keeps it only after
+  a host has held a session with it in which lines that count (section 2)
+  came at least every second and the watchdog did not strike, and it does
+  keep it once such a session has gone on so for 60 s on one connection (a
+  break, also one bridged by a resume, may begin the time again). A rule
+  MAY take less (e.g. a `BYE` after a while), never more.
+- While `trial=1`, a device MAY refuse `UPDATE BEGIN` with `ERR busy`,
+  since its other slot still holds the firmware before.
+
+So a host confirms an update so: after `APPLY` answered `OK` it connects
+again and greets the device; a new `boot` with the image's version in `fw`
+and `trial=1` means the new firmware runs on trial. The host keeps the
+session as for a race, with lines that count (`PING`; `INFO` does not
+count), and asks `INFO` (on the active connection or another) until it
+reports `trial=0`: from that answer on the new firmware is kept. A
+`boot` that changes again meanwhile, or the `fw` before, means the device
+fell back. A `trial` that is still `1` after 60 s of such a session means
+the device does not keep the firmware as this section asks; the host
+reports it rather than waiting longer. A host that ends the session before
+`trial=0` leaves the outcome to the device's rule.
 
 **Bootloader** (capability `bootloader`): `BOOTLOADER proof=<proof>`
 answers `OK`, then the device enters the safe state and restarts into its

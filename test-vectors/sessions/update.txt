@@ -1,6 +1,8 @@
 # Firmware update (section 8): BEGIN needs a proof over the image's
 # SHA-256; blocks of chunk bytes come in any order and again; END checks
-# every byte and the SHA-256, and seals the image; APPLY restarts into it.
+# every byte and the SHA-256, and seals the image; APPLY restarts into it,
+# on trial (trial=1) until the device keeps it (trial=0); a restart before
+# that falls back to the firmware before.
 # This device takes images up to 4096 bytes in blocks of 128. The image is
 # the text "OSRP test image, version 0.2.0. " repeated, cut to 300 bytes;
 # the key is the bytes 00 to 1F.
@@ -15,7 +17,7 @@
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1 auth=hmac
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1 trial=0 auth=hmac
 > C2 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96 version=0.2.0
 < R2 ERR auth_required
 > C3 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
@@ -109,7 +111,7 @@
 > C38 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
 < R38 OK
 > C39 HELLO 1 resume=5E55000000000001
-< R39 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1 auth=hmac
+< R39 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1 trial=0 auth=hmac
 > C40 UPDATE DATA 128 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
 < R40 ERR not_configured
 # APPLY checks the image as written once more: a flash fault is found.
@@ -157,4 +159,54 @@
 @at 1000000
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name= boot=9E3779B9 cfg=none last=0 conn=1 session=5E55000000000009 safe=1 auth=hmac
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name= boot=9E3779B9 cfg=none last=0 conn=1 session=5E55000000000009 safe=1 trial=1 auth=hmac
+# The new firmware runs on trial: the power fails before the device keeps
+# it, and it falls back to the firmware before.
+> C2 INFO
+< R2 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name= boot=9E3779B9 conn=1 safe=1 held=1 trial=1
+@disconnect
+@restart boot=3C6EF372 fw=0.1.0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=3C6EF372 cfg=none last=0 conn=1 session=5E5500000000000A safe=1 trial=0 auth=hmac
+# Applied again; this time the device keeps it, and INFO says so from then
+# on.
+@nonce A1B2C3D4E5F60718293A4B5C6D7E8F90
+> C2 AUTH hmac
+< R2 OK nonce=A1B2C3D4E5F60718293A4B5C6D7E8F90
+> C3 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96 version=0.2.0 proof=e5d9ed0d51333c156ca005b82dd7587b462b4f8e7568ee1fa682580150b397f0
+< R3 OK chunk=128
+> C4 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R4 OK
+> C5 UPDATE DATA 128 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R5 OK
+> C6 UPDATE DATA 256 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW0=
+< R6 OK
+> C7 UPDATE END
+< R7 OK
+> C8 UPDATE APPLY
+< R8 OK
+@disconnect
+@restart boot=DAA66D2B fw=0.2.0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name= boot=DAA66D2B cfg=none last=0 conn=1 session=5E5500000000000B safe=1 trial=1 auth=hmac
+@at 1500000
+> C2 PING
+< R2 OK 1500000
+> C3 INFO
+< R3 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name= boot=DAA66D2B conn=1 safe=1 held=1 trial=1
+@keep
+> C4 INFO
+< R4 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name= boot=DAA66D2B conn=1 safe=1 held=1 trial=0
+> C5 BYE
+< R5 OK
+# Kept: after a power failure the new firmware starts again.
+@disconnect
+@restart boot=1F83D9AB fw=0.2.0
+@at 1000000
+@connect
+> C1 INFO
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name= boot=1F83D9AB conn=0 safe=1 held=0 trial=0

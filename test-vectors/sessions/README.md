@@ -35,7 +35,7 @@ file uses its value later (`resume=`); a host test sends the file's.
 | Directive | Device test | Host test |
 | --- | --- | --- |
 | `@for device` / `@for host` / `@for device host` | Which ends test against the file; first in every file. | |
-| `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist] [buffer=<n>] [update=<max>/<chunk>]` | Make the device with this identity; with `persist` it can store its configuration and name; with `buffer` its buffer holds `n` events (at least 256, section 4.4); with `update` it has the capability `update` with `max=<max>` and answers `UPDATE BEGIN` with `chunk=<chunk>` (section 8). It starts without a key (section 7.2). | — |
+| `@device fw=<v> board=<b> uid=<u> boot=<hex> [persist] [buffer=<n>] [update=<max>/<chunk>]` | Make the device with this identity; with `persist` it can store its configuration and name; with `buffer` its buffer holds `n` events (at least 256, section 4.4); with `update` it has the capability `update` with `max=<max>` and answers `UPDATE BEGIN` with `chunk=<chunk>` (section 8), and reports `trial`, at first `0`. It starts without a key (section 7.2). | — |
 | `@pin <id> <label> <caps>` | The device offers this pin, as `PINS` lists it, in this order. | — |
 | `@setting <key> <type> …` | The device has this setting (capability `settings`), as `SETTINGS` lists it at first, in this order; stored settings stay across restarts. | — |
 | `@change <key>=<value> …` | These settings change at the device itself (e.g. by a button), all at once at the clock's time; values as in `SET` (section 4.8), an empty one clears a secret. | — |
@@ -44,13 +44,14 @@ file uses its value later (`resume=`); a host test sends the file's.
 | `@at <µs>` | The device clock moves to `<µs>` (never back) and the device does what is due then. | The device clock moves to `<µs>`. |
 | `@edge <pin> H\|L <µs>` | The clock moves to `<µs>` and the pin changes to that level then. | The clock moves to `<µs>`. |
 | `@power-on` | The device powers up at the clock's time; its clock reads that time then, so a file can start the clock where it likes. | — |
-| `@restart boot=<hex> [fw=<v>]` | The device loses power and powers up again with this `boot`, or, after it answered `RESTART` or `UPDATE APPLY`, restarts so, with `fw` the firmware it now runs; what it stored stays. The clock starts again at 0. | The clock starts again at 0. |
+| `@restart boot=<hex> [fw=<v>]` | The device loses power and powers up again with this `boot`, or, after it answered `RESTART` or `UPDATE APPLY`, restarts so, with `fw` the firmware it now runs (the firmware before, if the one on trial was not kept, section 8); what it stored stays. The clock starts again at 0. | The clock starts again at 0. |
 | `@connect [tcp\|ble] [<name>]` | A host connects: over TCP, over Bluetooth LE (bonded, subscribed on an encrypted link), else over a serial link. The connection has this name, else `main`; the `>` and `<` lines after it are on it. | The host gets a working connection (again). |
 | `@use <name>` | The `>` and `<` lines after it are on this connection, which is still open. | — |
 | `@disconnect [<name>]` | The host on this connection, else on the one in use, goes away; what the device still sends on it is lost and not compared (a device cannot tell on a serial link: a serial `@connect` after it is the same connection to the device). | The connection breaks. |
 | `@closed <name>` | The device has ended this connection, a TCP or Bluetooth LE one (section 3). | — |
 | `@out <pin> H\|L` | The output pin has this level now. | — |
 | `@corrupt-image` | The firmware image the device has written changes, as if its flash failed (section 8). | — |
+| `@keep` | The device keeps the firmware it runs on trial now, as its own rule would (section 8): `trial` is `0` from then on. A test brings this about by whatever means the device offers it. | — |
 | `@taken <s> …` | — | The host has taken in exactly these events, by number, in this order, since the file began. |
 | `@end` | — | The host does not continue the session (it ends the connection, or begins a new session once the device has none, after its own `BYE` if the session still exists); the file ends. |
 
