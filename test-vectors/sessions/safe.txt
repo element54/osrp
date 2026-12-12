@@ -5,8 +5,8 @@
 # safe; only OUT ends it, and outputs it does not name stay safe; BYE
 # enters it too, each time with a SAFE event and its reason, but a device
 # already safe reports no SAFE; refused OUT, RELEASE and CFG CLEAR do not
-# end it; a refused HELLO feeds the watchdog, which strikes exactly at
-# 1500 ms (60000 ms: expiry.txt).
+# end it; neither INFO nor a refused HELLO on the active connection feeds
+# the watchdog, which strikes exactly at 1500 ms (60000 ms: expiry.txt).
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -167,14 +167,18 @@
 > C10 OUT 6=H
 < R10 OK
 @out 6 H
-# A refused HELLO on the active connection is a valid line: it feeds the
-# watchdog.
+# INFO and a refused HELLO on the active connection count for nothing:
+# they do not feed the watchdog, which strikes 1500 ms after OUT.
 @at 8500000
 > C11 HELLO 2
 < R11 ERR unsupported proto=1.0
-@at 9999999
+> C12 HELLO 1 resume=5E55000000000001
+< R12 ERR no_session
+> C13 INFO
+< R13 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=0 held=1
+@at 9499999
 @out 6 H
-@at 10000000
-< E12 SAFE 10000000 watchdog
+@at 9500000
+< E12 SAFE 9500000 watchdog
 @out 6 L
 > A12

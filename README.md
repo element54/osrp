@@ -97,13 +97,16 @@ MUST be dropped.
   is the host's configuration.
 - A *valid line* is one the receiver can read (section 2: length, fields,
   checksum where it is required) on the active connection, whatever the
-  answer: carried out, refused or a command sent again. Valid lines from
-  the host feed the watchdog (section 4.6) and keep its session from
-  expiring (section 4.1), but for `INFO` and a `HELLO` refused with
-  `held`: any program on a serial link may send those, so they keep
-  nothing alive. Other lines are dropped and count for nothing. A valid
-  `HELLO` counts as a line on the connection it makes active. (A *valid
-  `HELLO`* is one the device answers `OK`, on any connection.)
+  answer: carried out, refused or a command sent again. A *line that
+  counts* is a valid line from the host other than `INFO` and a `HELLO`
+  the device does not answer `OK`; a valid `HELLO` counts as a line on the
+  connection it makes active. Only lines that count feed the watchdog
+  (section 4.6), keep the session from expiring and change what a resume
+  keeps (section 4.1). `INFO` and a refused `HELLO`, which any program on
+  the same serial link may send, count for nothing but their answer, so
+  they can keep neither the track powered nor a session alive. Other lines
+  are dropped and count for nothing. (A *valid `HELLO`* is one the device
+  answers `OK`, on any connection.)
 - *Numbers* are decimal without leading zeros (and without `+`, or `-` but
   where a value can be negative, never `-0`). A pin number outside 1–128
   is `bad_args`; one the device does not have, `no_such_pin`.
@@ -128,21 +131,20 @@ one before (`UPDATE DATA` excepted, section 8); `T`, `L` and `E` lines may
 come between the lines of a response. While a host waits for the final
 response to a command, it MAY send the command again with the same number
 (e.g. to send a line every second, section 4.6), and SHOULD do so once 1 s
-has passed since the last line it got for the command, or since sending
-it. It ignores lines for a command whose final response it has. The device
-keeps the response to the last command of the connection: a command with
-the same number as that one is not carried out a second time but answered
-with the same lines, or, for a command that changes nothing (`INFO`,
-`CAPS`, `PINS`, `IO`, `SETTINGS`, `PING`, `TIME`), with lines made afresh.
-Until the device has sent the final line of a command, the same number
-again is dropped. `HELLO` is not kept as the last command: each one is
-checked anew, but for a `HELLO` sent again (section 4.1); a valid `HELLO`
-leaves no last command, a refused one leaves the last command as it was
-(on the active connection it is still a valid line, below), and a new
-connection starts with none. A command
-sent again with a new number is carried out again, which is harmless for
-commands that set a state (`OUT`, `CFG IN`) but not for others
-(`CFG BEGIN`, `RESTART`).
+has passed since the last line it got for the command, or since sending it.
+It ignores lines for a command whose final response it has. The device keeps
+the response to the last command of the connection: a command with the same
+number as that one is not carried out a second time but answered with the
+same lines, or, for a command that changes nothing (`INFO`, `CAPS`, `PINS`,
+`IO`, `SETTINGS`, `PING`, `TIME`), with lines made afresh. Until the device
+has sent the final line of a command, the same number again is dropped.
+`HELLO` is not kept as the last command: each one is checked anew, but for a
+`HELLO` sent again (section 4.1); a valid `HELLO` leaves no last command, a
+refused one leaves the last command as it was (and is no line that counts,
+see Values above), and a new connection starts with none. A command sent
+again with a new number is carried out again, which is harmless for commands
+that set a state (`OUT`, `CFG IN`) but not for others (`CFG BEGIN`,
+`RESTART`).
 
 **Order.** The response to a command comes before any event the command
 causes (e.g. the `LINK released` events of `RELEASE`).
@@ -175,8 +177,8 @@ host ever takes a device from the host that holds it: while a session
 exists, the device refuses every `HELLO` that would begin another with
 `ERR held`, on every connection, the active one too. A session ends only by
 `BYE` (section 4.7), by a restart of the device, or when it expires, 60 s
-after the last valid line of its host (section 4.1); the device is then
-free, and the next valid `HELLO` begins a new session.
+after the last line of its host that counts (sections 2 and 4.1); the
+device is then free, and the next valid `HELLO` begins a new session.
 
 The connection of the session's host is the *active* one. A valid `HELLO`
 (section 4.1) makes its connection the active one, beginning the session
@@ -335,28 +337,27 @@ a session is in the safe state (section 4.6), so a new session begins in it:
 the response to a `HELLO` without `resume=` says `safe=1`. A `HELLO` *sent
 again* is the same line as a valid `HELLO` before it, byte for byte but for
 the checksum, on the connection that `HELLO` made active and that still is,
-with no other valid line from the host on it and no valid `HELLO` on any
-connection since. It is answered with the same `session` and `conn`, and
-`safe` and `last` as they are now, and changes nothing (it is a valid line
-all the same, section 2), also while the session it began or resumed
-exists. Every other `HELLO` is checked as new, also one after a refused
-`HELLO`.
+with no other line that counts on it and no valid `HELLO` on any
+connection since (section 2). It is answered with the same `session` and
+`conn`, and `safe` and `last` as they are now, and changes nothing else (it
+is a line that counts all the same), also while the session it began or
+resumed exists. Every other `HELLO` is checked as new, also one after a
+refused `HELLO`.
 
 **One session.** The device has at most one session. While it has one, it
 answers a `HELLO` without `resume=` that is not sent again with
-`ERR held`, on every connection, the active one too. It changes nothing
-but this: on the active connection it is a valid line (section 2), so it
-ends the time in which a `HELLO` counts as sent again and forgets a kept
-id (below), though it keeps neither the watchdog nor the session going.
+`ERR held`, on every connection, the active one too, and changes nothing:
+like every `HELLO` the device does not answer `OK`, it is no line that
+counts (section 2).
 Without a session, a valid `HELLO` without `resume=` begins one. A session
 ends only
 
 - by `BYE` from its host (section 4.7),
 - when the device restarts (power-up, `RESTART`, `UPDATE APPLY`,
   `BOOTLOADER`), or
-- when it *expires*: 60 s after the last valid line from its host (section
-  2: a line on the active connection but `INFO` and a `HELLO` refused with
-  `held`, or the valid `HELLO` that began or resumed it), whether a
+- when it *expires*: 60 s after the last line that counts (section 2: a
+  valid line from its host on the active connection but `INFO` and a
+  refused `HELLO`, or the valid `HELLO` that began or resumed it), whether a
   connection is active or not; reaching 60 s exactly counts. The device then
   enters the safe state as on `BYE` (section 4.6) and its connection, if
   any, is no longer active.
@@ -395,12 +396,16 @@ valid `HELLO` answered, and for a while by a *kept* id besides:
   and gives a new current one; a resume with the kept id leaves it kept
   and gives a new current one (the current one before is forgotten). A
   `HELLO` without `resume=` that begins a session keeps none.
-- The first valid line from the host after a resume, other than that
-  resume sent again, forgets the kept id (also `INFO` and a refused
-  `HELLO`): from then on only the current one resumes.
+- The first line that counts after a resume (section 2), other than a
+  valid resume (that one sent again, or another, each following the rules
+  above), forgets the kept id: from then on only the current one resumes.
+- Every valid resume makes its connection the active one and ends the one
+  before, so of two resumes on two connections the one accepted last
+  holds the session, and the id its response gives is the current one.
+  A host sends one resume at a time.
 
-Otherwise the device answers `ERR no_session` and changes nothing but what
-any valid line changes on the active connection: the session ended (by
+Otherwise the device answers `ERR no_session` and changes nothing (a
+refused `HELLO` is no line that counts): the session ended (by
 `BYE`, a restart or expiry; another host may have begun one since), or the
 id is no longer good. So a host whose response to a resume got lost sends it
 again on the same connection; if that connection broke too, it resumes once
@@ -476,28 +481,30 @@ R9 OK cfg=024A23FEB0AF9C01
 ```
 
 - `CFG IN <pin> [pull=up|down|none] [debounce=<µs>]`: an input. Default
-  `pull=none`, `debounce=0` (at most 1000000). The event carries the time
-  of the *first* edge; it is sent once the new level has been stable for
+  `pull=none`, `debounce=0` (at most 1000000). The event carries the time of
+  the *first* edge; it is sent once the new level has been stable for
   `debounce` µs. Shorter pulses are not reported.
 - `CFG OUT <pin> [init=H|L] [safe=H|L]`: an output, set to `init` when the
-  configuration comes into force (an output already configured with the
-  same `safe` keeps its level and wanted level, section 4.5) and kept at
-  `safe` in the safe state (section 4.6). Default `init=L`; `safe` defaults
-  to `init`.
-- `CFG LINK <input> <output> when=H|L set=H|L [mode=latch|follow]`: links
-  a configured input to a configured output in the device (section 4.5);
-  `set` is the output's `safe` level. Default `mode=latch`. An input may be
-  linked to several outputs.
-- `CFG WATCHDOG <ms>`: how long without a valid line from the host before
-  the safe state (section 4.6): from 1500 to 60000, so that it strikes
-  before the session expires (section 4.1). Default 2000.
+  configuration comes into force (an output already configured with the same
+  `safe` keeps its level and wanted level, section 4.5) and kept at `safe`
+  in the safe state (section 4.6). Default `init=L`; `safe` defaults to
+  `init`.
+- `CFG LINK <input> <output> when=H|L set=H|L [mode=latch|follow]`: links a
+  configured input to a configured output in the device (section 4.5); `set`
+  is the output's `safe` level. Default `mode=latch`. An input may be linked
+  to several outputs.
+- `CFG WATCHDOG <ms>`: how long without a line that counts (section 2)
+  before the safe state (section 4.6): from 1500 to 60000, so that it
+  strikes no later than the session expires (section 4.1). Default 2000. A
+  stored configuration with a longer time (stored by an older firmware)
+  comes into force with 60000, and its `cfg` is that of the lines in force.
 - `CFG END [save=1]`: puts it in force. With `save=1` (capability `persist`,
-  else `unsupported`) the device also stores it and uses it after
-  power-up, starting in the safe state (section 4.6); if storing fails, it
-  answers `storage` and the configuration before stays in force.
+  else `unsupported`) the device also stores it and uses it after power-up,
+  starting in the safe state (section 4.6); if storing fails, it answers
+  `storage` and the configuration before stays in force.
 - `CFG CLEAR`: no configuration, also none stored; it drops a collection
-  under way and answers `OK`. Every pin then floats, as pins left out of a new
-  configuration do and every pin does at power-up, so wiring SHOULD keep
+  under way and answers `OK`. Every pin then floats, as pins left out of a
+  new configuration do and every pin does at power-up, so wiring SHOULD keep
   an output that floats safe (e.g. a resistor that holds a relay off).
 
 `cfg` identifies the configuration in force: the first 16 hex digits, in
@@ -686,22 +693,22 @@ every other configuration line.
   send a tick before events that wait, and SHOULD NOT send events again
   while lines it sent before still wait to go out; the second of sending
   again (section 4.4) then counts from when they went out.
-- The host sends a line at least every second (`C<n> PING` if nothing else,
-  whose response is `OK <time>`; while it waits for a response, the command
-  again with its number, section 2). After the watchdog time without a
-  valid line from the host on the active connection (lines on others do not
-  count, section 3), the device enters the safe state and keeps buffering
-  events. The host chooses the watchdog time (`CFG WATCHDOG`) and SHOULD
-  treat a break shorter than it as harmless if it resumes its session
-  (section 4.1): the outputs never changed. The watchdog runs while outputs
-  are configured or the device has the capability `halt`; the time without
-  a line counts from the last valid line that feeds it (section 2; a
-  valid `HELLO` too, also one that resumes on a new connection), or from
-  power-up, and reaching
-  the watchdog time exactly counts. The safe state has two parts, the
-  outputs and the cars (only with `halt`), each ended apart (below); the
-  watchdog strikes only while one of them is not in the safe state, and
-  then puts both in it.
+- The host sends a line that counts (section 2; not `INFO`) at least every
+  second (`C<n> PING` if nothing else, whose response is `OK <time>`; while
+  it waits for a response, the command again with its number, section 2).
+  After the watchdog time without a line that counts (lines on other
+  connections do not count, section 3), the device enters the safe state and
+  keeps buffering events. The host chooses the watchdog time
+  (`CFG WATCHDOG`) and SHOULD treat a break shorter than it as harmless if it
+  resumes its session (section 4.1): the outputs never changed. The watchdog
+  runs while outputs are configured or the device has the capability `halt`;
+  the time without a line counts from the last line that counts (section 2;
+  a valid `HELLO` too, also one that resumes on a new connection), and
+  reaching the watchdog time exactly counts (the device starts in the safe
+  state, so before any session there is nothing for it to do). The safe
+  state has two parts, the outputs and the cars (only with `halt`), each
+  ended apart (below); the watchdog strikes only while one of them is not in
+  the safe state, and then puts both in it.
 - **Safe state.** Every configured output is at its `safe` level (where a
   link holds it anyway, section 4.5). A device with the capability `halt`
   also stops every car, as `DRIVE halt` does, and turns its own start
@@ -743,7 +750,9 @@ every other configuration line.
 `BYE`: the device enters the safe state (section 4.6), keeps its buffer
 and configuration and waits for the next session. Its session ends: it can
 no longer be resumed and the device is free (section 4.1), and its
-connection is no longer active (section 3).
+connection is no longer active (section 3). So a `BYE` sent again there,
+after its response got lost, is dropped unanswered: the host checks with
+`INFO` that the device reports `held=0`.
 
 ### 4.8 Settings (capability `settings`)
 
@@ -855,7 +864,9 @@ is wrong, nothing changes:
 - `SET END` answers `OK`, with `restart=1` while any setting is
   `pending=1`. Changes of settings without `restart=1` are in force when
   the response is sent; one that ends the host's own connection (e.g. the
-  radio it uses switched off) takes effect after the response.
+  radio it uses switched off) takes effect after the response; the session
+  then goes on without a connection, and the host resumes it over a
+  transport still on, or leaves it to expire (section 4.1).
 
 **Restart.** `RESTART` answers `OK`, then the device enters the safe state
 and restarts as after power-up: a new `boot`, a new clock and an
@@ -979,14 +990,23 @@ it to no other host (section 3), so a stranger who reaches the device
 cannot stop a race by greeting it, and `INFO` disturbs nothing. What a
 stranger can still do:
 
-- Occupy a free device by greeting it first, and keep it as long as it
-  sends a line that keeps the session (section 2) at least every 60 s. The owner then waits until the
-  stranger says `BYE` or falls silent (the session expires 60 s after its
-  last line, section 4.1), or restarts the device at the device (e.g. by
-  its power).
+- Occupy a free device by greeting it first, and keep it as long as it sends
+  a line that counts (section 2) at least every 60 s. The owner then waits
+  until the stranger says `BYE` or falls silent (the session expires 60 s
+  after its last line, section 4.1), or restarts the device at the device
+  (e.g. by its power).
 - Where it reads the traffic (TCP, or a serial link that a radio module
   bridges), read the `session` id and resume the session in the host's
   place, which can stop a race (section 7.3).
+- Where it can write to the active connection itself, send any line in the
+  host's place without an id: `BYE`, `OUT` or anything else. That is so on
+  a serial link that a radio module or a program bridges (e.g. a Wi-Fi or
+  Bluetooth serial adapter, a serial server on a network), and on a serial
+  port that another program on the host's computer opens. On such a link
+  a stranger is the host as far as the device can tell. Only `INFO` and a
+  refused `HELLO`, which a program may send to see what it reached, count
+  for nothing (section 2), so a program that merely asks cannot keep a
+  session alive or the track powered once the host has gone.
 - Open connections, of which the device closes the oldest that is not
   active when it runs out of room (section 3), and so delay a host that
   resumes.
@@ -1108,10 +1128,11 @@ R41 OK
   trace, a log or a moment of listening, resumes only until the host resumes
   next (and sends its first line after that), instead of for the rest of the
   session whatever the host does. And a host whose session someone else
-  resumed learns it at its next resume, from `no_session`, instead of both
-  resuming in turn unnoticed. The kept id (section 4.1) is good only from a
-  resume to the first line after it, the moment in which a lost response
-  leaves the host without the new id.
+  resumed learns it at its next resume, from `no_session`, once the other
+  has sent a line that counts after its resume; until then the kept id
+  lets both resume in turn. The kept id (section 4.1) is good only from a
+  resume until a line that counts follows it, the moment in which a lost
+  response leaves the host without the new id.
 - A secret is set over a serial link, or over Bluetooth LE, whose link is
   encrypted, with the limits of its pairing described above. Once TCP has
   TLS (section 7.4), a device MAY take secrets over it.
