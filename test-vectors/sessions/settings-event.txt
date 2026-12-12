@@ -62,13 +62,14 @@
 > C8 SETTINGS radios
 < R8 SETTING radios set values=wifi,ble value=ble auth=1 restart=1 pending=1 group="Radio" label="Radios"
 < R8 OK
-# The host goes away; what it misses stays buffered.
+# The host goes away; what it misses stays buffered, and the host resumes
+# its session.
 @disconnect
 @at 1500000
 @change brightness=10
 @at 1600000
 @connect
-> C1 HELLO 1
+> C1 HELLO 1 resume=5E55000000000001
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=6 conn=2 session=5E55000000000002 safe=1 auth=hmac
 > C2 START from=6
 < R2 OK

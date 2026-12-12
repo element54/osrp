@@ -1,0 +1,123 @@
+# One session at a time (sections 3 and 4.1): on a connection that is not
+# active only INFO and HELLO are answered, and other lines neither act nor
+# feed the watchdog; INFO is answered on every connection and says whether
+# the device has a session (held=1), also while its host is silent; while
+# it has one, a HELLO without resume= is refused with ERR held on every
+# connection, the active one too, and changes nothing; no host takes the
+# device over. BYE frees it; then another host begins a session, and the
+# host on the serial link, no longer active, is refused in turn. A resume
+# moves the session to a new connection and ends the one before.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 pull=up debounce=500
+< R3 OK
+> C4 CFG OUT 6 init=H safe=L
+< R4 OK
+> C5 CFG OUT 7 init=H safe=L
+< R5 OK
+> C6 CFG WATCHDOG 3000
+< R6 OK
+> C7 CFG END
+< R7 OK cfg=F254D37F2171024B
+@out 6 L
+@out 7 L
+> C8 START from=1
+< R8 LEVEL 4 H
+< R8 OK
+> C9 OUT 6=H 7=H
+< R9 OK
+@out 6 H
+@out 7 H
+# A second host connects over TCP: INFO is answered, its HELLO refused,
+# and nothing else is answered or done.
+@connect tcp b
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 safe=0 held=1
+> C2 HELLO 1
+< R2 ERR held
+@out 6 H
+@out 7 H
+> C3 OUT 6=L
+@out 6 H
+@at 2500000
+> C4 PING
+# Only the active host's lines count: the watchdog strikes.
+@use main
+@at 3999999
+@at 4000000
+< E1 SAFE 4000000 watchdog
+@out 6 L
+@out 7 L
+> A1
+> C10 OUT 6=H 7=H
+< R10 OK
+@out 6 H
+@out 7 H
+# On the active connection a HELLO without resume= is refused too, and
+# changes nothing; it is a valid line all the same.
+> C11 HELLO 1
+< R11 ERR held
+@out 6 H
+@out 7 H
+# The device stays held while its host is silent: the watchdog strikes
+# 3 s after the refused HELLO.
+@use b
+@at 6500000
+> C5 INFO
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 safe=0 held=1
+@use main
+@at 6999999
+@at 7000000
+< E2 SAFE 7000000 watchdog
+@out 6 L
+@out 7 L
+> A2
+# BYE ends the session: the device is free, and b begins one.
+> C12 BYE
+< R12 OK
+@use b
+> C6 INFO
+< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 safe=1 held=0
+> C7 HELLO 1
+< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=F254D37F2171024B last=2 conn=2 session=5E55000000000002 safe=1
+# The serial link is not active: INFO only, and its HELLO is refused.
+@use main
+> C13 PING
+> C14 INFO
+< R14 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=1
+> C15 HELLO 1
+< R15 ERR held
+# The new host's first OUT ends the safe state.
+@use b
+> C8 START from=3
+< R8 LEVEL 4 H
+< R8 OK
+> C9 OUT 6=H
+< R9 OK
+@out 6 H
+@out 7 L
+# Over Bluetooth LE: INFO is answered and HELLO refused; b's host resumes
+# its session there, which closes the TCP connection and keeps the outputs.
+@at 7500000
+@connect ble d
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=0 held=1
+> C2 HELLO 1
+< R2 ERR held
+> C3 HELLO 1 resume=5E55000000000002
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=F254D37F2171024B last=2 conn=3 session=5E55000000000003 safe=0
+@closed b
+@out 6 H
+@out 7 L

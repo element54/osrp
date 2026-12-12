@@ -1,0 +1,81 @@
+# Expiry (sections 3, 4.1 and 4.6): a session ends 60 s after the last
+# valid line of its host, whether its connection broke or is still open
+# and active; lines on other connections do not count. A watchdog of
+# 60000 ms, the most it may be, strikes at the same instant, first, so the
+# expiry finds the device safe and reports no SAFE of its own. Then INFO
+# reports the device free, the session cannot be resumed, the connection
+# that was active answers only HELLO and INFO, and a HELLO begins a new
+# session.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect tcp
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4
+< R3 OK
+> C4 CFG OUT 6 init=H safe=L
+< R4 OK
+> C5 CFG WATCHDOG 60000
+< R5 OK
+> C6 CFG END
+< R6 OK cfg=B7F6E810A56A12D3
+@out 6 L
+> C7 START from=1
+< R7 LEVEL 4 H
+< R7 OK
+> C8 OUT 6=H
+< R8 OK
+@out 6 H
+# The host's connection breaks; the session goes on, held.
+@disconnect
+@at 30000000
+@connect tcp b
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 safe=0 held=1
+@at 60999999
+> C2 INFO
+< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 safe=0 held=1
+@out 6 H
+# 60 s after the host's last line the watchdog strikes, then the session
+# expires: the device is free.
+@at 61000000
+@out 6 L
+> C3 INFO
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=1 safe=1 held=0
+> C4 HELLO 1 resume=5E55000000000001
+< R4 ERR no_session
+> C5 HELLO 1
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=B7F6E810A56A12D3 last=1 conn=2 session=5E55000000000002 safe=1
+> C6 START from=1
+< R6 LEVEL 4 H
+< R6 OK
+< E1 SAFE 61000000 watchdog
+> A1
+# b stays open and active, but its host falls silent. The device is safe,
+# so the watchdog has nothing to do; the session expires all the same, 60 s
+# after b's last line.
+@connect tcp c
+@at 120999999
+> C1 INFO
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=1
+@at 121000000
+> C2 INFO
+< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=0
+# b is no longer active: only HELLO and INFO are answered there.
+@use b
+> C7 PING
+> C8 INFO
+< R8 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=0
+> C9 HELLO 1 resume=5E55000000000002
+< R9 ERR no_session
+> C10 HELLO 1
+< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=B7F6E810A56A12D3 last=1 conn=3 session=5E55000000000003 safe=1

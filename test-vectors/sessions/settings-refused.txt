@@ -1,5 +1,5 @@
 # Changing settings (sections 4.8 and 7.3): lines refused one by one, a
-# spoiled collection, a collection dropped by HELLO and by a new
+# spoiled collection, a collection dropped by a resume, also on a new
 # connection, and a secret over TCP. Nothing refused changes anything.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
@@ -83,23 +83,23 @@
 > C28 SETTINGS greeting
 < R28 SETTING greeting text max=32 value="Bahn im Kéller unter der Garage" label="Greeting"
 < R28 OK
-# HELLO drops what is collected.
+# A resume drops what is collected, as every valid HELLO does.
 > C29 SET BEGIN
 < R29 OK
 > C30 SET brightness=0
 < R30 OK
-> C31 HELLO 1
+> C31 HELLO 1 resume=5E55000000000001
 < R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1 auth=hmac
 > C32 SET END
 < R32 ERR not_configured
-# So does a new connection, which begins with HELLO.
+# So does a resume on a new connection.
 > C33 SET BEGIN
 < R33 OK
 > C34 SET brightness=0
 < R34 OK
 @disconnect
 @connect
-> C1 HELLO 1
+> C1 HELLO 1 resume=5E55000000000002
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=3 session=5E55000000000003 safe=1 auth=hmac
 > C2 SET END
 < R2 ERR not_configured
@@ -109,7 +109,7 @@
 # A secret is refused over TCP, whatever its value.
 @disconnect
 @connect tcp t
-> C1 HELLO 1
+> C1 HELLO 1 resume=5E55000000000003
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 session=5E55000000000004 safe=1 auth=hmac
 > C2 SET BEGIN
 < R2 OK

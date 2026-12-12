@@ -2,8 +2,10 @@
 # while the device still holds the old one; with its session it keeps the
 # outputs on. A stale or malformed session is refused and changes nothing;
 # a resume sent again is answered again. A TCP connection that breaks is
-# no longer active: held=0, what it collected is gone, and the watchdog
-# strikes. BYE, another host's HELLO and a restart end a session.
+# no longer active, but the session goes on (held=1): what it collected is
+# gone, and the watchdog strikes. BYE and a restart end a session; another
+# host's HELLO does not. (Expiry: expiry.txt; a lost response:
+# resume-lost.txt.)
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -51,8 +53,8 @@
 > C3 START from=2
 < R3 LEVEL 4 L
 < R3 OK
-# Another connection with the old session, or a malformed one, is refused;
-# b stays active.
+# Once b has sent a line after its resume, the old session id is refused
+# on another connection, as is a malformed one; b stays active.
 @connect tcp c
 > C1 HELLO 1 resume=5E55000000000001
 < R1 ERR no_session
@@ -63,12 +65,12 @@
 @use b
 > C4 CFG BEGIN
 < R4 OK
-# b breaks: the device notices. Nobody holds it, and the watchdog
-# strikes 2 s after b's last line.
+# b breaks: the device notices. The session goes on without an active
+# connection, and the watchdog strikes 2 s after b's last line.
 @disconnect b
 @use c
 > C4 INFO
-< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=0 held=0
+< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=0 held=1
 @at 3999999
 @at 4000000
 @out 6 L
@@ -91,22 +93,18 @@
 > C11 OUT 6=H
 < R11 OK
 @out 6 H
-# Another host's HELLO ends the session too.
+# Another host's HELLO is refused: the session goes on.
 @connect tcp d
 > C1 INFO
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=4 safe=0 held=1
 > C2 HELLO 1
-< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=3 conn=5 session=5E55000000000005 safe=1
-@closed c
-@out 6 L
-@connect tcp e
-> C1 HELLO 1 resume=5E55000000000004
-< R1 ERR no_session
-# So does a restart.
+< R2 ERR held
+@out 6 H
+# A restart ends it.
+@disconnect c
 @disconnect d
-@disconnect e
 @restart boot=2F1D3C4B
 @at 1000000
 @connect tcp
-> C1 HELLO 1 resume=5E55000000000005
+> C1 HELLO 1 resume=5E55000000000004
 < R1 ERR no_session

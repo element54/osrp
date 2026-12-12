@@ -1,8 +1,11 @@
-# HELLO (sections 3 and 4.1): every valid HELLO but a resume or one sent
-# again makes the device safe (SAFE hello), on the active connection too
-# and while no connection is active. A HELLO is sent again only as the same
-# line right after the one before on the connection still active; after
-# another line, a different line, or a HELLO elsewhere, it counts as new.
+# HELLO (sections 3 and 4.1): a HELLO without resume= begins a session only
+# while the device has none; while it has one, such a HELLO is refused with
+# ERR held on every connection, the active one too, also while no
+# connection is active, and changes nothing. A HELLO is sent again only as
+# the same line right after the one before on the connection still active,
+# and is then answered as before; after another line, or a HELLO
+# elsewhere, it counts as new. BYE frees the device, and a new session
+# begins in the safe state.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -13,6 +16,9 @@
 @at 1000000
 @power-on
 @connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+# The same line at once is sent again: the same session and conn.
 > C1 HELLO 1
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
 > C2 CFG BEGIN
@@ -32,69 +38,58 @@
 > C8 OUT 6=H
 < R8 OK
 @out 6 H
-# A HELLO on the active connection makes the device safe.
+# After another line, the same line counts as new: it is refused, and the
+# outputs stay as they are.
+> C1 HELLO 1
+< R1 ERR held
+@out 6 H
+# A refused HELLO is no HELLO to send again: refused once more.
+> C1 HELLO 1
+< R1 ERR held
 > C9 HELLO 1
-< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=1 conn=2 session=5E55000000000002 safe=1
-@out 6 L
-# The same line at once is sent again: the same session and conn.
-> C9 HELLO 1
-< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=1 conn=2 session=5E55000000000002 safe=1
-# The same line after another line counts as new.
-> C10 OUT 6=H
-< R10 OK
+< R9 ERR held
 @out 6 H
-> C9 HELLO 1
-< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=2 conn=3 session=5E55000000000003 safe=1
-@out 6 L
-> C10 OUT 6=H
-< R10 OK
+# A resume sent again at once is answered again.
+> C10 HELLO 1 resume=5E55000000000001
+< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=0 conn=2 session=5E55000000000002 safe=0
 @out 6 H
-> C11 HELLO 1 resume=5E55000000000003
-< R11 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=2 conn=4 session=5E55000000000004 safe=0
-@out 6 H
-# A different line with the same number counts as new.
-> C11 HELLO 1
-< R11 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=3 conn=5 session=5E55000000000005 safe=1
-@out 6 L
-> C12 OUT 6=H
-< R12 OK
-@out 6 H
-> C13 HELLO 1
-< R13 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=4 conn=6 session=5E55000000000006 safe=1
-@out 6 L
-# After a HELLO on another connection, the same line counts as new.
+> C10 HELLO 1 resume=5E55000000000001
+< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=0 conn=2 session=5E55000000000002 safe=0
+# On another connection a HELLO is refused too; the host resumes there.
 @connect tcp t
 > C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=6 safe=1 held=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=0 held=1
 > C2 HELLO 1
-< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=4 conn=7 session=5E55000000000007 safe=1
+< R2 ERR held
+> C3 HELLO 1 resume=5E55000000000002
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=0 conn=3 session=5E55000000000003 safe=0
+@out 6 H
+# After a HELLO on another connection, the same line counts as new: the
+# session it resumed has another id by now.
 @use main
-> C13 HELLO 1
-< R13 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=4 conn=8 session=5E55000000000008 safe=1
-@closed t
-# A host on a new connection switches the power on; its connection breaks.
+> C10 HELLO 1 resume=5E55000000000001
+< R10 ERR no_session
+# t breaks: the session goes on, and a HELLO is still refused.
+@disconnect t
 @connect tcp u
 > C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=8 safe=1 held=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 safe=0 held=1
 > C2 HELLO 1
-< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=4 conn=9 session=5E55000000000009 safe=1
-> C3 OUT 6=H
-< R3 OK
+< R2 ERR held
 @out 6 H
-@disconnect u
-# A HELLO while no connection is active makes the device safe too.
-@connect tcp v
-> C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=9 safe=0 held=0
-> C2 HELLO 1
-< R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=5 conn=10 session=5E5500000000000A safe=1
+# BYE frees the device; the next HELLO begins a new session, in the safe
+# state, which BYE reported.
+> C3 HELLO 1 resume=5E55000000000003
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=0 conn=4 session=5E55000000000004 safe=0
+> C4 BYE
+< R4 OK
 @out 6 L
-> C3 START from=1
-< R3 LEVEL 4 H
-< R3 OK
-< E1 SAFE 1000000 hello
-< E2 SAFE 1000000 hello
-< E3 SAFE 1000000 hello
-< E4 SAFE 1000000 hello
-< E5 SAFE 1000000 hello
-> A5
+> C5 INFO
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=4 safe=1 held=0
+> C6 HELLO 1
+< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=1 conn=5 session=5E55000000000005 safe=1
+> C7 START from=1
+< R7 LEVEL 4 H
+< R7 OK
+< E1 SAFE 1000000 bye
+> A1

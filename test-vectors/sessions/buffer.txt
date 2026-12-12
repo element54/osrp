@@ -301,7 +301,7 @@
 @at 5001000
 @out 6 L
 @at 5100000
-> C9 HELLO 1
+> C9 HELLO 1 resume=5E55000000000001
 < R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=256 conn=2 session=5E55000000000002 safe=1
 > C10 START from=1
 < R10 LEVEL 4 H
@@ -565,8 +565,8 @@
 # Room again: LOST comes first.
 > A10
 < E257 LOST 4 5100000
-# A session that starts at the LOST event counts it in lost=.
-> C11 HELLO 1
+# A session resumed at the LOST event counts it in lost=.
+> C11 HELLO 1 resume=5E55000000000002
 < R11 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=DE972373CD506DAF last=257 conn=3 session=5E55000000000003 safe=1
 > C12 START from=257
 < R12 LEVEL 4 H
