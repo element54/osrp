@@ -70,16 +70,16 @@ CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF, no reflection,
 no final XOR; the check value of `123456789` is `29B1`) over every byte
 before that space. Hosts and devices MUST send it. A device MUST accept a
 line without a checksum too (so people can type commands), until the host
-has sent a line with a right checksum on the connection, a `HELLO`
-included: from then on it drops lines without one there, but `HELLO` and
-`INFO`. A valid `HELLO` begins the connection afresh (section 4.1): after
-one with a checksum, lines without one are dropped at once; after one
-without, they are taken again until the next line with a checksum. (A
-`HELLO … resume=` cut short reads as a plain `HELLO`, which the device
-refuses with `held` while the session exists, section 4.1.) A host MUST
-drop a line from the device without a checksum. So a line cut short never reads as a shorter
-command. A line with a wrong checksum, also one in lower case or of another
-length, MUST be dropped.
+has sent a line with a right checksum on the connection, a `HELLO` included:
+from then on it drops lines without one there, but `HELLO` and `INFO`. A
+valid `HELLO` begins the connection afresh (section 4.1): after one with a
+checksum, lines without one are dropped at once; after one without, they are
+taken again until the next line with a checksum. (A `HELLO … resume=` cut
+short reads as a plain `HELLO`, which the device refuses with `held` while
+the session exists, section 4.1.) A host MUST drop a line from the device
+without a checksum. So a line cut short never reads as a shorter command. A
+line with a wrong checksum, also one in lower case or of another length,
+MUST be dropped.
 
 **Values.**
 
@@ -99,8 +99,11 @@ length, MUST be dropped.
   checksum where it is required) on the active connection, whatever the
   answer: carried out, refused or a command sent again. Valid lines from
   the host feed the watchdog (section 4.6) and keep its session from
-  expiring (section 4.1); other lines are dropped and count for nothing.
-  (A *valid `HELLO`* is one the device answers `OK`, on any connection.)
+  expiring (section 4.1), but for `INFO` and a `HELLO` refused with
+  `held`: any program on a serial link may send those, so they keep
+  nothing alive. Other lines are dropped and count for nothing. A valid
+  `HELLO` counts as a line on the connection it makes active. (A *valid
+  `HELLO`* is one the device answers `OK`, on any connection.)
 - *Numbers* are decimal without leading zeros (and without `+`, or `-` but
   where a value can be negative, never `-0`). A pin number outside 1–128
   is `bad_args`; one the device does not have, `no_such_pin`.
@@ -134,7 +137,8 @@ with the same lines, or, for a command that changes nothing (`INFO`,
 Until the device has sent the final line of a command, the same number
 again is dropped. `HELLO` is not kept as the last command: each one is
 checked anew, but for a `HELLO` sent again (section 4.1); a valid `HELLO`
-leaves no last command, a refused one changes nothing, and a new
+leaves no last command, a refused one leaves the last command as it was
+(on the active connection it is still a valid line, below), and a new
 connection starts with none. A command
 sent again with a new number is carried out again, which is harmless for
 commands that set a state (`OUT`, `CFG IN`) but not for others
@@ -161,7 +165,7 @@ malformed `proof` or `resume`), `insecure_link`, `auth_required`,
 
 | Transport | Details |
 | --- | --- |
-| **Serial** (USB CDC-ACM or UART) | UART at 115200 baud, 8N1, unless configured otherwise; USB CDC ignores the baud rate. OSRP has no USB vendor or product id of its own: the host opens the port it is told to and recognises the device by `INFO` or `HELLO`. The host SHOULD keep DTR and RTS deasserted, since many development boards restart when they change. Lines that are not OSRP (boot messages) are dropped by their format or checksum. |
+| **Serial** (USB CDC-ACM or UART) | UART at 115200 baud, 8N1, unless configured otherwise; USB CDC ignores the baud rate. OSRP has no USB vendor or product id of its own: the host opens the port it is told to and recognises the device by `INFO`. The host SHOULD keep DTR and RTS deasserted, since many development boards restart when they change. Lines that are not OSRP (boot messages) are dropped by their format or checksum. |
 | **TCP** | Port 7350. The device takes a new connection while it has others, at least two at once; without room for another it closes the oldest one that is not active (below), so that connections without the session never keep its host from resuming it. Devices announce themselves by mDNS (section 3.1). |
 | **Bluetooth LE** | A service with two characteristics that carry a byte stream, on an encrypted link with a bonded host (section 3.2). |
 
@@ -176,14 +180,14 @@ free, and the next valid `HELLO` begins a new session.
 
 The connection of the session's host is the *active* one. A valid `HELLO`
 (section 4.1) makes its connection the active one, beginning the session
-there or resuming it there (`resume=`), and the connection active before
-ends: the device closes a TCP connection and disconnects a Bluetooth LE
-link; a serial link stays open but is no longer active. A connection is no
-longer active either after `BYE`, when the session expires, or when it
-breaks; a break does not end the session, so that its host can resume it.
-On a connection that is not active, the device answers only `HELLO` and
-`INFO` and drops every other line unanswered; it sends ticks, log lines and
-events only on the active connection.
+there or resuming it there (`resume=`), and the connection active before, if
+it is another one, ends: the device closes a TCP connection and disconnects
+a Bluetooth LE link; a serial link stays open but is no longer active. A
+connection is no longer active either after `BYE`, when the session expires,
+or when it breaks; a break does not end the session, so that its host can
+resume it. On a connection that is not active, the device answers only
+`HELLO` and `INFO` and drops every other line unanswered; it sends ticks,
+log lines and events only on the active connection.
 
 So a device may have several connections at once, but only one session:
 any connection may ask `INFO` at any time, which disturbs no race (a host
@@ -192,8 +196,10 @@ that only looks for devices, or checks which device it reached, asks
 resumes its session on a new one at once, without waiting for the old one
 to time out. A host that gets `ERR held` tells people that the device is
 held, and MAY greet it again later, e.g. once `INFO` reports it free
-(`held=0`, section 4.1). No host can stop a race by greeting the device;
-what a stranger can still do is in section 7.
+(`held=0`, section 4.1); neither `INFO` nor a refused `HELLO` keeps the
+session alive (section 2), so asking does not hold the device for its old
+host, also on a serial link the old host left. No host can stop a race by
+greeting the device; what a stranger can still do is in section 7.
 
 A device MAY switch off its other transports while a session runs (e.g.
 its radios while a host is connected over USB) and switch them on again
@@ -221,7 +227,7 @@ it on the local network without an address typed in:
 - TXT record, with the same values as `HELLO`: `proto` (e.g. `1.0`), `uid`,
   `board`, `fw`, and `name` if set. Keys that a host does not know are
   ignored; a host MUST NOT rely on the TXT record alone, but checks `INFO`
-  or `HELLO` after connecting.
+  after connecting.
 - The device updates the record when its name or firmware changes.
 
 A host SHOULD browse for `_osrp._tcp` to offer the devices found, and
@@ -284,7 +290,7 @@ characteristics:
   before it can pair again.
 - **Finding a device.** Hosts find devices by scanning for the service
   UUID, tell them apart by the `uid` in the scan response, and check it
-  with `INFO` or `HELLO` once connected. A device does not report
+  with `INFO` once connected. A device does not report
   in `CAPS`, in its mDNS record or in `HELLO` that it speaks Bluetooth LE,
   nor its Bluetooth address, which may change with Bluetooth privacy.
 
@@ -318,7 +324,7 @@ R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D
 | `boot` | A random id of this start of the device, 8 upper-case hex digits. A changed `boot` means the device restarted: its clock and buffer are new. |
 | `cfg` | The configuration in force (section 4.3): 16 upper-case hex digits, or `none`. |
 | `last` | The last event sequence number given. |
-| `conn` | The number of valid `HELLO`s since the device started, resumes included, from 1 (after 2³²−1 comes 1 again); a `HELLO` sent again (below) counts none. A host whose `conn` went up by more than one since its own `HELLO` before knows that another session was begun or resumed in between. |
+| `conn` | The number of valid `HELLO`s since the device started, resumes included, from 1 (after 2³²−1 comes 1 again); a `HELLO` sent again (below) counts none. A host whose `conn` went up by more than one since its own `HELLO` before knows that the session was resumed or a new one begun in between. |
 | `session` | The id of the session, 16 upper-case hex digits from a cryptographic random source: a new one with every valid `HELLO` but one sent again, also with every resume (below). The host keeps the last one it got, to resume. |
 | `safe` | `1` while the device is in the safe state (section 4.6), for every part of it, else `0`. |
 | `auth` | The authentication methods the device offers, e.g. `hmac` (section 7); missing for none. |
@@ -338,19 +344,22 @@ exists. Every other `HELLO` is checked as new, also one after a refused
 
 **One session.** The device has at most one session. While it has one, it
 answers a `HELLO` without `resume=` that is not sent again with
-`ERR held`, on every connection, the active one too, and changes nothing
-(on the active connection it is a valid line all the same, section 2).
+`ERR held`, on every connection, the active one too. It changes nothing
+but this: on the active connection it is a valid line (section 2), so it
+ends the time in which a `HELLO` counts as sent again and forgets a kept
+id (below), though it keeps neither the watchdog nor the session going.
 Without a session, a valid `HELLO` without `resume=` begins one. A session
 ends only
 
 - by `BYE` from its host (section 4.7),
 - when the device restarts (power-up, `RESTART`, `UPDATE APPLY`,
   `BOOTLOADER`), or
-- when it *expires*: 60 s after the last valid line from its host
-  (section 2: a line on the active connection, or the valid `HELLO` that
-  began or resumed it), whether a connection is active or not; reaching
-  60 s exactly counts. The device then enters the safe state as on `BYE`
-  (section 4.6) and its connection, if any, is no longer active.
+- when it *expires*: 60 s after the last valid line from its host (section
+  2: a line on the active connection but `INFO` and a `HELLO` refused with
+  `held`, or the valid `HELLO` that began or resumed it), whether a
+  connection is active or not; reaching 60 s exactly counts. The device then
+  enters the safe state as on `BYE` (section 4.6) and its connection, if
+  any, is no longer active.
 
 After that the session cannot be resumed and the device is free. A host
 that lost the response to its `HELLO` and cannot send it again (its
@@ -378,23 +387,25 @@ id. The device knows the session by its *current* id, the one its last
 valid `HELLO` answered, and for a while by a *kept* id besides:
 
 - A resume is valid if `<session>` is the current or the kept id (hex in
-  either case). It makes its connection the active one without the safe
-  state (section 3): the outputs and the cars stay as they are.
-- A resume with the current id keeps that id and gives a new current one;
-  a resume with the kept id leaves it kept and gives a new current one
-  (the current one before is forgotten). A `HELLO` without `resume=` that
-  begins a session keeps none.
+  either case). It makes its connection the active one (section 3)
+  without the safe state (section 4.6): the outputs and the cars stay as
+  they are.
+- The device keeps at most one id besides the current one. A resume with
+  the current id makes that id the kept one (forgetting any kept before)
+  and gives a new current one; a resume with the kept id leaves it kept
+  and gives a new current one (the current one before is forgotten). A
+  `HELLO` without `resume=` that begins a session keeps none.
 - The first valid line from the host after a resume, other than that
-  resume sent again, forgets the kept id: from then on only the current
-  one resumes.
+  resume sent again, forgets the kept id (also `INFO` and a refused
+  `HELLO`): from then on only the current one resumes.
 
-Otherwise the device answers `ERR no_session` and changes nothing: the
-session ended (by `BYE`, a restart or expiry; another host may have begun
-one since), or the id is no longer good. So a host whose response to a
-resume got lost sends it again on the same connection; if that connection
-broke too, it resumes once more with the same id on yet another one, and
-continues with the id that resume answers. Why the id changes is said in
-section 7.3.
+Otherwise the device answers `ERR no_session` and changes nothing but what
+any valid line changes on the active connection: the session ended (by
+`BYE`, a restart or expiry; another host may have begun one since), or the
+id is no longer good. So a host whose response to a resume got lost sends it
+again on the same connection; if that connection broke too, it resumes once
+more with the same id on yet another one, and continues with the id that
+resume answers. Why the id changes is said in section 7.3.
 
 `NAME "<name>"` (capability `persist`) gives the device a name and stores
 it: at most 32 bytes of UTF-8, without `"`, `\` and control characters
@@ -684,7 +695,9 @@ every other configuration line.
   treat a break shorter than it as harmless if it resumes its session
   (section 4.1): the outputs never changed. The watchdog runs while outputs
   are configured or the device has the capability `halt`; the time without
-  a line counts from the last valid line, or from power-up, and reaching
+  a line counts from the last valid line that feeds it (section 2; a
+  valid `HELLO` too, also one that resumes on a new connection), or from
+  power-up, and reaching
   the watchdog time exactly counts. The safe state has two parts, the
   outputs and the cars (only with `halt`), each ended apart (below); the
   watchdog strikes only while one of them is not in the safe state, and
@@ -719,7 +732,7 @@ every other configuration line.
   it buffers `SAFE <time> power` first. A session that expires buffers no
   `SAFE` of its own: with an output configured or the capability `halt`
   the watchdog runs, its time is at most 60 s (section 4.3) and counts from
-  the same last valid line, so the device is in the safe state by then
+  the same last line, so the device is in the safe state by then
   (when both fall on the same instant, the watchdog strikes first); without
   either, there is nothing to report. `safe=` in `HELLO` and `INFO` tells
   whether the device is in the safe state now.
@@ -967,7 +980,7 @@ cannot stop a race by greeting it, and `INFO` disturbs nothing. What a
 stranger can still do:
 
 - Occupy a free device by greeting it first, and keep it as long as it
-  sends a valid line at least every 60 s. The owner then waits until the
+  sends a line that keeps the session (section 2) at least every 60 s. The owner then waits until the
   stranger says `BYE` or falls silent (the session expires 60 s after its
   last line, section 4.1), or restarts the device at the device (e.g. by
   its power).
@@ -1072,35 +1085,33 @@ R41 OK
 
 ### 7.3 Settings and secrets
 
-- Any host may read every setting. A device MUST mark with
-  `auth=1` each setting whose change could take the device from its owner
-  or cut hosts off it: which radios are on, the Wi-Fi network and its
-  password, and the like.
+- Any host may read every setting. A device MUST mark with `auth=1` each
+  setting whose change could take the device from its owner or cut hosts off
+  it: which radios are on, the Wi-Fi network and its password, and the like.
 - A `secret` never leaves the device: not in `SETTINGS`, not in `L` lines,
   error texts or mDNS. `empty=0` says only that one is stored. Nor does a
-  `session` (section 4.1) show anywhere but in the response to its
-  `HELLO`.
+  `session` (section 4.1) show anywhere but in the response to its `HELLO`.
 - On TCP the lines are not encrypted: anyone who sees the traffic on the
   network reads them, and `hmac` proves who the host is but hides nothing.
   So a host MUST NOT send a `SET` of a secret over TCP, and a device MUST
   refuse one that comes over TCP with `ERR insecure_link`, so that a host
   doing it fails at once instead of leaking secrets unnoticed.
-- Whoever reads the `session` of `HELLO` on TCP, or on a serial link that
-  a radio module bridges, can resume the session in the host's place,
-  keeping the track powered or stopping it, and, once it has sent a line
-  after its resume, keeps the host out until the session ends (section
-  4.1). As for everything on TCP this is accepted for 1.0; an attacker in
-  the middle can do anything the host can anyway.
-- That is why a resume gives the session a new id rather than keeping it
-  for the whole session (section 4.1). A listener reads every id the device
+- Whoever reads the `session` of `HELLO` on TCP, or on a serial link that a
+  radio module bridges, can resume the session in the host's place, keeping
+  the track powered or stopping it, and, once it has sent a line after its
+  resume, keeps the host out until the session ends (section 4.1). As for
+  everything on TCP this is accepted for 1.0; an attacker in the middle can
+  do anything the host can anyway.
+- That is why a resume gives the session a new id rather than keeping it for
+  the whole session (section 4.1). A listener reads every id the device
   gives on TCP, so neither way keeps it out; but an id seen once, in a
-  trace, a log or a moment of listening, resumes only until the host's next
-  resume and the first line after it, instead of for as long as the
-  session lasts. And a host whose session someone else resumed learns it
-  at its next resume, from `no_session`, instead of both resuming in turn
-  unnoticed. The kept id (section 4.1) is good only from a resume to the
-  first line after it, the moment in which a lost response leaves the host
-  without the new id.
+  trace, a log or a moment of listening, resumes only until the host resumes
+  next (and sends its first line after that), instead of for the rest of the
+  session whatever the host does. And a host whose session someone else
+  resumed learns it at its next resume, from `no_session`, instead of both
+  resuming in turn unnoticed. The kept id (section 4.1) is good only from a
+  resume to the first line after it, the moment in which a lost response
+  leaves the host without the new id.
 - A secret is set over a serial link, or over Bluetooth LE, whose link is
   encrypted, with the limits of its pairing described above. Once TCP has
   TLS (section 7.4), a device MAY take secrets over it.

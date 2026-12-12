@@ -29,7 +29,7 @@
 > C7 OUT 6=H
 < R7 OK
 @out 6 H
-# No session: the events wait. 255 fit, the 256th and 257th are dropped.
+# No START: the events wait. 255 fit, the 256th and 257th are dropped.
 @edge 4 L 1001000
 @edge 4 H 1002000
 @edge 4 L 1003000

@@ -1,6 +1,7 @@
 # Expiry (sections 3, 4.1 and 4.6): a session ends 60 s after the last
 # valid line of its host, whether its connection broke or is still open
-# and active; lines on other connections do not count. A watchdog of
+# and active; lines on other connections, and INFO and a HELLO refused
+# with held on its own, do not count. A watchdog of
 # 60000 ms, the most it may be, strikes at the same instant, first, so the
 # expiry finds the device safe and reports no SAFE of its own. Then INFO
 # reports the device free, the session cannot be resumed, the connection
@@ -60,9 +61,15 @@
 < R6 OK
 < E1 SAFE 61000000 watchdog
 > A1
-# b stays open and active, but its host falls silent. The device is safe,
-# so the watchdog has nothing to do; the session expires all the same, 60 s
-# after b's last line.
+# b stays open and active, but its host falls silent but for INFO and a
+# refused HELLO, which keep nothing going. The device is safe, so the
+# watchdog has nothing to do; the session expires all the same, 60 s after
+# b's last line that counts.
+@at 90000000
+> C7 INFO
+< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=1
+> C8 HELLO 1
+< R8 ERR held
 @connect tcp c
 @at 120999999
 > C1 INFO
@@ -72,10 +79,10 @@
 < R2 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=0
 # b is no longer active: only HELLO and INFO are answered there.
 @use b
-> C7 PING
-> C8 INFO
-< R8 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=0
-> C9 HELLO 1 resume=5E55000000000002
-< R9 ERR no_session
-> C10 HELLO 1
-< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=B7F6E810A56A12D3 last=1 conn=3 session=5E55000000000003 safe=1
+> C9 PING
+> C10 INFO
+< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=1 held=0
+> C11 HELLO 1 resume=5E55000000000002
+< R11 ERR no_session
+> C12 HELLO 1
+< R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=B7F6E810A56A12D3 last=1 conn=3 session=5E55000000000003 safe=1
