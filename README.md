@@ -1236,9 +1236,9 @@ device *keeps* it; `trial` in `HELLO` and `INFO` (section 4.1) says which:
   to `1` but by a restart after `UPDATE APPLY`.
 - When the device keeps a firmware is its own rule, which its firmware
   documents. A host may rely on this much: the device keeps it only after
-  a host has held a session with it in which lines that count (section 2)
-  came at least every second and the watchdog did not strike, and it does
-  keep it once such a session has gone on so for 60 s on one connection (a
+  a host has held a session with it, and it does keep it once a session
+  in which lines that count (section 2) came at least every second and
+  the watchdog did not strike has gone on so for 60 s on one connection (a
   break, also one bridged by a resume, may begin the time again). A rule
   MAY take less (e.g. a `BYE` after a while), never more.
 - While `trial=1`, a device MAY refuse `UPDATE BEGIN` with `ERR busy`,
