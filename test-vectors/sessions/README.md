@@ -52,7 +52,7 @@ file uses its value later (`resume=`); a host test sends the file's.
 | `@out <pin> H\|L` | The output pin has this level now. | — |
 | `@corrupt-image` | The firmware image the device has written changes, as if its flash failed (section 8). | — |
 | `@taken <s> …` | — | The host has taken in exactly these events, by number, in this order, since the file began. |
-| `@end` | — | The host does not continue the session (it ends the connection, or says `BYE` and begins a new session); the file ends. |
+| `@end` | — | The host does not continue the session (it ends the connection, or begins a new session once the device has none, after its own `BYE` if the session still exists); the file ends. |
 
 ## Playing a file to a device
 
@@ -91,8 +91,9 @@ within the specification, so the test allows them:
   (before any, from `@device` and the `boot` of `@restart`, with
   `proto=1.0`, an empty name, `conn=0` and `safe=1`), and with `held=1`
   from the first `HELLO` the file answers `OK` until the next `BYE`,
-  `@power-on`, `@restart` or a clock 60 s past the host's last line, else
-  `held=0`. (It does not follow `safe` past that response.)
+  `@power-on`, `@restart` or a clock 60 s past the host's last line that
+  counts (section 2), else `held=0`. (It does not follow `safe` past that
+  response.)
 - **Configuration.** Between `CFG BEGIN` and `CFG END` the host may send
   the file's lines in any order. The test then answers `CFG END` with the
   `cfg` of the lines as the host sent them (section 4.3), and puts it in
