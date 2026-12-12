@@ -66,13 +66,14 @@
 @out 6 H
 @out 7 H
 # On the active connection a HELLO without resume= is refused too, and
-# changes nothing; it is a valid line all the same.
+# changes nothing: it keeps neither the watchdog nor the session going.
+@at 5000000
 > C11 HELLO 1
 < R11 ERR held
 @out 6 H
 @out 7 H
 # The device stays held while its host is silent: the watchdog strikes
-# 3 s after the refused HELLO.
+# 3 s after OUT, not after the refused HELLO.
 @use b
 @at 6500000
 > C5 INFO
