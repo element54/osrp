@@ -24,10 +24,10 @@
 # Carried out again, END would answer not_configured.
 > C4 CFG END
 < R4 OK cfg=28B9C239B8590647
-> C5 HELLO 1
+> C5 HELLO 1 resume=5E55000000000001
 < R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2 session=5E55000000000002 safe=1
 # The same HELLO again at once: answered again, conn and session the same.
-> C5 HELLO 1
+> C5 HELLO 1 resume=5E55000000000001
 < R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=28B9C239B8590647 last=0 conn=2 session=5E55000000000002 safe=1
 > C6 START from=1
 < R6 LEVEL 4 H

@@ -1,5 +1,6 @@
-# After a break the device refuses to resume the session: another host
-# greeted it in between, so the host must not continue (section 4.4).
+# After a break the device refuses to resume the session: it expired 60 s
+# after the host's last line, and another host may have greeted the device
+# since, so the host must not continue (section 4.4).
 @for host
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
@@ -46,7 +47,7 @@
 > A1
 @taken 1
 @disconnect
-@at 4000000
+@at 62000000
 @connect
 > C1 HELLO 1 resume=5E55000000000001
 < R1 ERR no_session

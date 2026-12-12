@@ -86,10 +86,12 @@ within the specification, so the test allows them:
   come (`OK <clock>` to `PING` and `TIME`, `OK` to the others) and skips
   such commands of the file together with their responses. `CAPS` and
   `PINS` sent again are answered as the file answered them last. `INFO`
-  is answered whenever it comes, with `held=0` and the other fields as
-  the file's last `HELLO` response since the last `@power-on` or `@restart`
-  gave them (before any, from `@device` and the `boot` of `@restart`, with
-  `proto=1.0`, an empty name, `conn=0` and `safe=0`).
+  is answered whenever it comes, with the other fields as the file's last
+  `HELLO` response since the last `@power-on` or `@restart` gave them
+  (before any, from `@device` and the `boot` of `@restart`, with
+  `proto=1.0`, an empty name, `conn=0` and `safe=1`), and with `held=1`
+  from the first `HELLO` the file answers `OK` until the next `BYE`,
+  `@power-on` or `@restart`, else `held=0`.
 - **Configuration.** Between `CFG BEGIN` and `CFG END` the host may send
   the file's lines in any order. The test then answers `CFG END` with the
   `cfg` of the lines as the host sent them (section 4.3), and puts it in

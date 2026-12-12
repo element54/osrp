@@ -1,7 +1,8 @@
 # Keys and proofs (section 7): KEY only over a serial link; a new key and
 # KEY clear need a proof; a proof fits its own action only; hex a host
 # sends may be lower case; a nonce runs out once 60 s have passed and
-# belongs to its connection. Key 1 is the bytes 00 to 1F, key 2 the bytes
+# belongs to its connection; the session moves between connections by
+# resuming it. Key 1 is the bytes 00 to 1F, key 2 the bytes
 # F0 E1 D2 … EE FF.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
@@ -43,44 +44,48 @@
 @nonce AE2D8A571E03AC9C9EB76FAC45AF8E51
 > C10 AUTH hmac
 < R10 OK nonce=AE2D8A571E03AC9C9EB76FAC45AF8E51
+# The session would expire 60 s after the last line: a PING keeps it.
+@at 32000000
+> C11 PING
+< R11 OK 32000000
 @at 62000000
-> C11 KEY clear proof=494d70ed86aef8a89ec23b9d4989dfb0bdb5ef9cebc28041f2579b38d35437cc
-< R11 ERR auth_failed
+> C12 KEY clear proof=494d70ed86aef8a89ec23b9d4989dfb0bdb5ef9cebc28041f2579b38d35437cc
+< R12 ERR auth_failed
 @at 63000000
 @nonce 30C81C46A35CE411E5FBC1191A0A52EF
-> C12 AUTH hmac
-< R12 OK nonce=30C81C46A35CE411E5FBC1191A0A52EF
+> C13 AUTH hmac
+< R13 OK nonce=30C81C46A35CE411E5FBC1191A0A52EF
 @at 122999999
-> C13 KEY clear proof=12028e02d56ec6a7c1cfc95c109bc75681246cdc9a61173346cd04e93726b76a
-< R13 OK
-> C14 AUTH hmac
-< R14 ERR auth_required
+> C14 KEY clear proof=12028e02d56ec6a7c1cfc95c109bc75681246cdc9a61173346cd04e93726b76a
+< R14 OK
+> C15 AUTH hmac
+< R15 ERR auth_required
 # KEY is refused over TCP and Bluetooth LE.
 @connect tcp t
-> C1 HELLO 1
+> C1 HELLO 1 resume=5E55000000000001
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1 auth=hmac
 > C2 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
 < R2 ERR insecure_link
 > C3 KEY clear
 < R3 ERR insecure_link
 @connect ble b
-> C1 HELLO 1
+> C1 HELLO 1 resume=5E55000000000002
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=3 session=5E55000000000003 safe=1 auth=hmac
 @closed t
 > C2 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
 < R2 ERR insecure_link
 # A nonce is no good on another connection (whose HELLO drops it anyway).
 @use main
-> C15 HELLO 1
-< R15 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 session=5E55000000000004 safe=1 auth=hmac
+> C16 HELLO 1 resume=5E55000000000003
+< R16 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 session=5E55000000000004 safe=1 auth=hmac
 @closed b
-> C16 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
-< R16 OK
+> C17 KEY set 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+< R17 OK
 @nonce F69F2445DF4F9B17AD2B417BE66C3710
-> C17 AUTH hmac
-< R17 OK nonce=F69F2445DF4F9B17AD2B417BE66C3710
+> C18 AUTH hmac
+< R18 OK nonce=F69F2445DF4F9B17AD2B417BE66C3710
 @connect ble b2
-> C1 HELLO 1
+> C1 HELLO 1 resume=5E55000000000004
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=5 session=5E55000000000005 safe=1 auth=hmac
 > C2 SET BEGIN
 < R2 OK
@@ -104,26 +109,26 @@
 < R9 ERR auth_failed
 # busy holds for the whole device: AUTH on another connection is busy too.
 @use main
-> C18 HELLO 1
-< R18 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=6 session=5E55000000000006 safe=1 auth=hmac
+> C19 HELLO 1 resume=5E55000000000005
+< R19 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=6 session=5E55000000000006 safe=1 auth=hmac
 @closed b2
-> C19 AUTH hmac
-< R19 ERR busy
+> C20 AUTH hmac
+< R20 ERR busy
 # A proof on an action refused for another reason is not checked and
 # brings no busy, but uses up the nonce.
 @at 125000000
 @nonce 3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C
-> C20 AUTH hmac
-< R20 OK nonce=3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C
-> C21 SET BEGIN
-< R21 OK
-> C22 SET volume=1
-< R22 ERR no_such_setting
-> C23 SET END proof=5b2212a0f4a12ca51f7f4ac68ccf5af799999b54a1f3ccd1e840ff5ac799e871
+> C21 AUTH hmac
+< R21 OK nonce=3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C3C
+> C22 SET BEGIN
+< R22 OK
+> C23 SET volume=1
 < R23 ERR no_such_setting
-> C24 SET BEGIN
-< R24 OK
-> C25 SET radios=ble
+> C24 SET END proof=5b2212a0f4a12ca51f7f4ac68ccf5af799999b54a1f3ccd1e840ff5ac799e871
+< R24 ERR no_such_setting
+> C25 SET BEGIN
 < R25 OK
-> C26 SET END proof=13d16e31c97a1ef5b74c07ccac490e91b914a9bcd2bb5842a3b7628bc8eafccc
-< R26 ERR auth_failed
+> C26 SET radios=ble
+< R26 OK
+> C27 SET END proof=13d16e31c97a1ef5b74c07ccac490e91b914a9bcd2bb5842a3b7628bc8eafccc
+< R27 ERR auth_failed

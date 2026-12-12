@@ -40,7 +40,7 @@
 < R10 OK cfg=9BDFC976DB57CED0
 > C11 NAME "Basement Track"
 < R11 OK
-> C12 HELLO 1
+> C12 HELLO 1 resume=5E55000000000001
 < R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=2 session=5E55000000000002 safe=1
 @disconnect
 @restart boot=11223344
@@ -64,8 +64,10 @@
 @out 7 L
 > C4 CFG CLEAR
 < R4 OK
-> C5 HELLO 1
-< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=11223344 cfg=none last=1 conn=2 session=5E55000000000004 safe=1
+> C5 BYE
+< R5 OK
+> C6 HELLO 1
+< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement Track" boot=11223344 cfg=none last=1 conn=2 session=5E55000000000004 safe=1
 @disconnect
 @restart boot=55667788
 @at 1000

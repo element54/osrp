@@ -14,7 +14,7 @@
 # Typed by a person: lines without a checksum are taken, as long as the
 # host has sent none with one. INFO before any HELLO.
 >! C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=0 safe=0 held=0
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=0 safe=1 held=0
 >! C2 HELLO 2
 < R2 ERR unsupported proto=1.0
 >! C20 HELLO
@@ -57,20 +57,23 @@
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1
 >! C10 TIME
 < R10 OK 1000500
-# A HELLO with a checksum makes it required at once; INFO is answered
-# without one all the same.
-> C12 HELLO 1
+# A HELLO with a checksum, here a resume, makes it required at once; INFO
+# is answered without one all the same.
+> C12 HELLO 1 resume=5E55000000000002
 < R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=3 session=5E55000000000003 safe=1
 >! C13 PING
 >! C14 INFO
 < R14 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 safe=1 held=1
 # Each connection has its own: on a new TCP connection lines without a
-# checksum are taken until it sends one.
+# checksum are taken until it sends one. A HELLO that would begin a second
+# session is refused; the host resumes its own.
 @connect tcp t
 >! C1 INFO
 < R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 safe=1 held=1
 >! C2 PING
 >! C3 HELLO 1
-< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 session=5E55000000000004 safe=1
->! C4 PING
-< R4 OK 1000500
+< R3 ERR held
+>! C4 HELLO 1 resume=5E55000000000003
+< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 session=5E55000000000004 safe=1
+>! C5 PING
+< R5 OK 1000500

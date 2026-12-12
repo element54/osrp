@@ -73,7 +73,8 @@
 > C24 UPDATE BEGIN size=5000 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96 proof=1434805cd98bfa6aec7b5a843ff6657c25ed11e649d5b30afd4d87e9fc41b354
 < R24 ERR auth_failed
 # A refused BEGIN leaves the update under way; a BEGIN that is taken starts
-# afresh; HELLO drops an update. The SHA-256 may come in lower case.
+# afresh; a valid HELLO, here a resume, drops an update. The SHA-256 may
+# come in lower case.
 @at 3000000
 @nonce 0123456789ABCDEF0123456789ABCDEF
 > C25 AUTH hmac
@@ -107,7 +108,7 @@
 < R37 OK chunk=128
 > C38 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
 < R38 OK
-> C39 HELLO 1
+> C39 HELLO 1 resume=5E55000000000001
 < R39 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1 auth=hmac
 > C40 UPDATE DATA 128 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
 < R40 ERR not_configured

@@ -59,7 +59,7 @@
 < E3 IN 46 L 1100000
 > A3
 # The switch off: 7 is released, to safe, since no OUT asked for more
-# after HELLO; 6 stays held by the button.
+# since the session began; 6 stays held by the button.
 @edge 5 H 1200000
 < E4 IN 5 H 1200000
 < E5 LINK 7 released 1200000

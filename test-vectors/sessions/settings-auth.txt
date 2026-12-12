@@ -101,11 +101,11 @@
 > C31 SETTINGS brightness
 < R31 SETTING brightness int min=0 max=100 step=10 unit=% value=80 label="LED brightness"
 < R31 OK
-# HELLO drops the nonce.
+# A valid HELLO, here a resume, drops the nonce.
 @nonce 6A1F0E93C27B58D4E0B3A9C1F5D2874E
 > C32 AUTH hmac
 < R32 OK nonce=6A1F0E93C27B58D4E0B3A9C1F5D2874E
-> C33 HELLO 1
+> C33 HELLO 1 resume=5E55000000000001
 < R33 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1 auth=hmac
 > C34 SET BEGIN
 < R34 OK
