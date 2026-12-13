@@ -908,7 +908,11 @@ The [session vectors](test-vectors/sessions/) are conversations between a
 host and a device, line by line, that both ends test against. Where this
 specification and a vector disagree, the vector is wrong.
 
-## 5. Digital tracks (capabilities `cars`, `halt`, `lights`)
+## 5. Digital tracks (capabilities `cars`, `halt`, `lights`; preliminary)
+
+**Preliminary.** No reference implementation implements this section yet,
+and no test vectors cover it (section 4.9). It may still change in ways
+that break devices and hosts built on it now.
 
 A digital device recognises cars by their id (e.g. the infrared code that
 digital cars send) or bridges to a digital central unit. It reports cars at
@@ -963,9 +967,9 @@ the event `LOST`), ticks and log lines (`T`, `L`).
 | `persist` | stores its configuration and name | `CFG END save=1`, `NAME "…"` |
 | `update` | firmware update over the connection (section 8), with a proof; `max=<bytes>`; `trial` in `HELLO` and `INFO` | `UPDATE …`, `AUTH`, `KEY` |
 | `bootloader` | restarts into its maker's bootloader (section 8), with a proof | `BOOTLOADER`, `AUTH`, `KEY` |
-| `cars` | recognises car ids at sensors; `max=<highest id>` | `PINS`, `CFG BEGIN/END/CLEAR/WATCHDOG`, `CFG SENSOR`, `CAR` |
-| `halt` | stops and releases every car at once, and stops them in the safe state | `CFG BEGIN/END/CLEAR/WATCHDOG`, `DRIVE`, `SAFE` |
-| `lights` | runs start lights of its own | `LIGHTS`, `GO`, `FALSESTART` |
+| `cars` | recognises car ids at sensors; `max=<highest id>` (preliminary, section 5) | `PINS`, `CFG BEGIN/END/CLEAR/WATCHDOG`, `CFG SENSOR`, `CAR` |
+| `halt` | stops and releases every car at once, and stops them in the safe state (preliminary, section 5) | `CFG BEGIN/END/CLEAR/WATCHDOG`, `DRIVE`, `SAFE` |
+| `lights` | runs start lights of its own (preliminary, section 5) | `LIGHTS`, `GO`, `FALSESTART` |
 | `settings` | settings the device describes and the host changes (section 4.8); `volatile=1` if they are not kept across restarts | `SETTINGS`, `SET`, `RESTART`, `SETTING` (event); `AUTH`, `KEY` with a setting marked `auth=1` |
 
 A device without `io`, `cars` and `halt` has no configuration: it reports
