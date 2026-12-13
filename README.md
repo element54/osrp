@@ -498,9 +498,7 @@ R9 OK cfg=024A23FEB0AF9C01
   to several outputs.
 - `CFG WATCHDOG <ms>`: how long without a line that counts (section 2)
   before the safe state (section 4.6): from 1500 to 60000, so that it
-  strikes no later than the session expires (section 4.1). Default 2000. A
-  stored configuration with a longer time (stored by an older firmware)
-  comes into force with 60000, and its `cfg` is that of the lines in force.
+  strikes no later than the session expires (section 4.1). Default 2000.
 - `CFG END [save=1]`: puts it in force. With `save=1` (capability `persist`,
   else `unsupported`) the device also stores it and uses it after power-up,
   starting in the safe state (section 4.6); if storing fails, it answers
