@@ -442,18 +442,18 @@ names one pin, `caps` a list of `in`, `out`, `pullup`, `pulldown` joined by
 commas, in any order. Pins the device needs for itself (USB, radio, flash)
 are not listed.
 
-### 4.3 Configuration (capabilities `io`, `cars`, `halt`)
+### 4.3 Configuration (capabilities `io`, `cars`, `halt`; `cars` and `halt` preliminary, section 5)
 
 The configuration is taken as a whole: between `CFG BEGIN` and `CFG END` the
 device collects it; `END` checks it and puts it in force. If anything is
 wrong, the configuration before stays in force:
 
 - Each configuration line (`CFG IN`, `OUT`, `LINK`, `WATCHDOG`, and
-  `SENSOR` of section 5) is answered at once, `OK` or `ERR` with what is
-  wrong with that line alone (`bad_args`, also for a field the line does
-  not define or a field given twice; `no_such_pin`, `pin_cannot`).
-  A refused line spoils the collection: `CFG END` then answers `ERR` with
-  the code of the first refused line.
+  `SENSOR`, preliminary, section 5) is answered at once, `OK` or `ERR` with
+  what is wrong with that line alone (`bad_args`, also for a field the line
+  does not define or a field given twice; `no_such_pin`, `pin_cannot`). A
+  refused line spoils the collection: `CFG END` then answers `ERR` with the
+  code of the first refused line.
 - `CFG END` checks the lines together: a pin used as input and as output,
   or by two sensors, or by a sensor and as input or output, is
   `pin_in_use`; a link to a pin not configured as input or output is
@@ -465,8 +465,8 @@ wrong, the configuration before stays in force:
   `HELLO`, `BYE`, the end of the connection and the end of the session
   drop what is collected too.
 - A later `CFG WATCHDOG`, a later `CFG IN` for the same input, `CFG OUT`
-  for the same output and `CFG SENSOR` for the same sensor replace an
-  earlier one.
+  for the same output and `CFG SENSOR` (preliminary, section 5) for the same
+  sensor replace an earlier one.
 
 ```
 C4 CFG BEGIN
@@ -515,9 +515,9 @@ SHA-256 of no bytes. The canonical form has one line for each configuration
 line in force, its words after `CFG` followed by `\n`:
 
 - `IN` lines by ascending pin, then `OUT` lines by ascending pin, then
-  `LINK` lines in the order sent, then `SENSOR` lines (section 5) by
-  ascending sensor, then the `WATCHDOG` line in force unless its time is
-  the default.
+  `LINK` lines in the order sent, then `SENSOR` lines (preliminary,
+  section 5) by ascending sensor, then the `WATCHDOG` line in force unless
+  its time is the default.
 - Each line has its arguments, then only the fields whose value is not the
   default, in the order of the definitions above. Numbers are decimal
   without leading zeros.
@@ -582,11 +582,11 @@ the device buffers `LOST` with that count, before any newer event but
 last free place is dropped too, and `LOST` waits until a place besides that
 one is free. A `SAFE` that finds that place taken is dropped and counted
 like any other. The times of events need not rise with their numbers (an
-`IN` carries the time of its first edge, a `FALSESTART` the time of the
-false start). Events due at the same instant are buffered in this order:
-changes of inputs by ascending pin, each followed by the `LINK` events it
-causes, then the watchdog's `SAFE`; events sent again at that instant go
-out before new ones.
+`IN` carries the time of its first edge, a `FALSESTART` (preliminary,
+section 5) the time of the false start). Events due at the same instant are
+buffered in this order: changes of inputs by ascending pin, each followed by
+the `LINK` events it causes, then the watchdog's `SAFE`; events sent again
+at that instant go out before new ones.
 
 **Sending again.**
 
@@ -614,8 +614,8 @@ and a `last` not below the last event the host took in. Otherwise it MUST
 NOT continue the session: if the resume was answered `OK`, it ends the
 session with `BYE`; then it begins a new one or ends the connection. A host
 that continues MUST take in every event up to that `last` before it sends
-`OUT` or `DRIVE`, so that it knows of every `SAFE` and every input that
-changed meanwhile.
+`OUT` or `DRIVE` (preliminary, section 5), so that it knows of every `SAFE`
+and every input that changed meanwhile.
 
 ### 4.5 Outputs
 
@@ -702,25 +702,25 @@ every other configuration line.
   keeps buffering events. The host chooses the watchdog time
   (`CFG WATCHDOG`) and SHOULD treat a break shorter than it as harmless if it
   resumes its session (section 4.1): the outputs never changed. The watchdog
-  runs while outputs are configured or the device has the capability `halt`;
-  the time without a line counts from the last line that counts (section 2;
-  a valid `HELLO` too, also one that resumes on a new connection), and
-  reaching the watchdog time exactly counts (the device starts in the safe
-  state, so before any session there is nothing for it to do). The safe
-  state has two parts, the outputs and the cars (only with `halt`), each
-  ended apart (below); the watchdog strikes only while one of them is not in
-  the safe state, and then puts both in it.
+  runs while outputs are configured or the device has the capability `halt`
+  (preliminary, section 5); the time without a line counts from the last
+  line that counts (section 2; a valid `HELLO` too, also one that resumes on
+  a new connection), and reaching the watchdog time exactly counts (the
+  device starts in the safe state, so before any session there is nothing
+  for it to do). The safe state has two parts, the outputs and the cars
+  (only with `halt`), each ended apart (below); the watchdog strikes only
+  while one of them is not in the safe state, and then puts both in it.
 - **Safe state.** Every configured output is at its `safe` level (where a
   link holds it anyway, section 4.5). A device with the capability `halt`
-  also stops every car, as `DRIVE halt` does, and turns its own start
-  lights off, as `LIGHTS stop` does. Entering the safe state, the device
-  forgets the levels `OUT` asked for before: every output's wanted level
-  becomes `safe`. The device enters it when the watchdog strikes, at the
-  end of every session (on `BYE`, and when the session expires, section
-  4.1), on `RESTART` (section 4.8), `UPDATE APPLY` and `BOOTLOADER`
-  (section 8), and at power-up. So a device without a session is always in
-  it, and every session begins in it. Only the host ends it, in its
-  session: its first `OUT` answered `OK` for the outputs
+  (preliminary, section 5) also stops every car, as `DRIVE halt` does, and
+  turns its own start lights off, as `LIGHTS stop` does. Entering the safe
+  state, the device forgets the levels `OUT` asked for before: every
+  output's wanted level becomes `safe`. The device enters it when the
+  watchdog strikes, at the end of every session (on `BYE`, and when the
+  session expires, section 4.1), on `RESTART` (section 4.8), `UPDATE APPLY`
+  and `BOOTLOADER` (section 8), and at power-up. So a device without a
+  session is always in it, and every session begins in it. Only the host
+  ends it, in its session: its first `OUT` answered `OK` for the outputs
   (also one that names only held outputs) and its first `DRIVE` answered
   `OK` for the cars. Outputs that `OUT` does not name stay at `safe` until
   an `OUT` names them. Until then nothing else takes an output from its
@@ -731,19 +731,19 @@ every other configuration line.
   reports `safe=1`). After a new session, or a session resumed after a
   break, the host MUST set the outputs again.
 - **Reporting it.** Each time the device enters the safe state while one of
-  its parts is not in it, with an output configured or the capability
-  `halt`, it buffers the event `SAFE` with the time it entered it and the
-  reason (`BYE` buffers it before its response); one place in the buffer
-  is kept for it (section 4.4). On `RESTART`, `UPDATE APPLY` and
-  `BOOTLOADER` it buffers none, since the restart empties the buffer;
-  starting at power-up with an output configured or the capability `halt`,
-  it buffers `SAFE <time> power` first. A session that expires buffers no
-  `SAFE` of its own: with an output configured or the capability `halt`
-  the watchdog runs, its time is at most 60 s (section 4.3) and counts from
-  the same last line, so the device is in the safe state by then
-  (when both fall on the same instant, the watchdog strikes first); without
-  either, there is nothing to report. `safe=` in `HELLO` and `INFO` tells
-  whether the device is in the safe state now.
+  its parts is not in it, with an output configured or the capability `halt`
+  (preliminary, section 5), it buffers the event `SAFE` with the time it
+  entered it and the reason (`BYE` buffers it before its response); one
+  place in the buffer is kept for it (section 4.4). On `RESTART`,
+  `UPDATE APPLY` and `BOOTLOADER` it buffers none, since the restart empties
+  the buffer; starting at power-up with an output configured or the
+  capability `halt`, it buffers `SAFE <time> power` first. A session that
+  expires buffers no `SAFE` of its own: with an output configured or the
+  capability `halt` the watchdog runs, its time is at most 60 s (section
+  4.3) and counts from the same last line, so the device is in the safe
+  state by then (when both fall on the same instant, the watchdog strikes
+  first); without either, there is nothing to report. `safe=` in `HELLO` and
+  `INFO` tells whether the device is in the safe state now.
 - `TIME` answers `OK <time>`.
 
 ### 4.7 Bye
