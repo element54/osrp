@@ -558,7 +558,12 @@ A3
   went back in between. The change is reported once the input has stayed
   at the new level for `debounce` µs (that long counts) and carries the time
   of its first edge. An input back at its reported level before that is
-  not reported.
+  not reported. A device that missed edges (e.g. a full queue behind an
+  interrupt) MUST NOT keep a level that no longer holds until the next
+  edge comes: it reads every configured input again, and one whose level
+  is not the one it last saw changes at the time it is read, as if an edge
+  came then. A change under way begins its `debounce` anew, since nothing
+  tells whether the level held.
 - `LINK <output> held|released <time>`: see section 4.5. An input's `IN`
   event comes before the `LINK` events it causes, these in the order of
   the links in the configuration, as are the `LINK` events of a
