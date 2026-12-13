@@ -745,6 +745,10 @@ every other configuration line.
   first); without either, there is nothing to report. `safe=` in `HELLO` and
   `INFO` tells whether the device is in the safe state now.
 - `TIME` answers `OK <time>`.
+- In the response to `PING` and `TIME`, `<time>` is the device clock when
+  the device read the command. A device SHOULD answer them at once, so a
+  host may compare the device clock with its own: the device read the
+  command between the host sending it and the response arriving.
 
 ### 4.7 Bye
 
