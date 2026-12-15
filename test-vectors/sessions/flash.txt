@@ -1,0 +1,59 @@
+# Flash work (sections 4.4 and 4.6): while the device writes flash (here
+# storing a name), it need neither send ticks nor react to chaos inputs.
+# Afterwards it reads its inputs again as after missed edges: an input
+# whose level is not the one it last saw changes at the time it is read,
+# with its debounce begun anew, and a chaos input then acts; a change
+# that comes and goes within the pause is missed. A device that sees
+# edges during flash work skips this file (sessions/README.md).
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 pull=up debounce=500
+< R3 OK
+> C4 CFG IN 5 pull=up debounce=500
+< R4 OK
+> C5 CFG IN 8 pull=up debounce=20000 chaos=L
+< R5 OK
+> C6 CFG OUT 6 off=H
+< R6 OK
+> C7 CFG END id=f1
+< R7 OK
+> C8 START
+< R8 OK first=1
+> C9 OUT 6=L
+< R9 OK
+@out 6 L
+# Storing the name takes 500 ms of flash work, from 2000000 to 2500000.
+@flash 500000
+@at 2000000
+> C10 NAME "Track"
+# Pin 4 goes low and back within the pause; pin 5 goes low and stays;
+# the chaos button is pressed and held.
+@edge 4 L 2100000
+@edge 5 L 2150000
+@edge 4 H 2200000
+@edge 8 L 2300000
+@at 2500000
+< R10 OK
+@at 2500499
+@at 2500500
+< E1 IN 5 L 2500000
+> A1
+@at 2519999
+@out 6 L
+@at 2520000
+< E2 IN 8 L 2500000
+@out 6 H
+> A2

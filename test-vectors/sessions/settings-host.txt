@@ -1,0 +1,44 @@
+# A host that shows and changes settings (sections 2, 4.1 and 4.8), e.g.
+# a settings page, with no configuration and no events: it reads SETTINGS
+# after its latest HELLO before it shows or changes them, and never sends
+# a command again on its own. The host here is set up to change the
+# brightness to 80.
+@for device host
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 SETTINGS
+< R2 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+< R2 OK
+> C3 SET brightness=80
+<- R3 OK
+# The OK is lost. 3 s after sending SET, the host sends HELLO on the same
+# connection and reads the settings again rather than sending SET again:
+# the brightness is 80 already.
+@at 4000000
+> C4 HELLO 1
+< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C5 SETTINGS
+< R5 SETTING brightness int min=0 max=100 step=10 unit=% value=80 label="LED brightness"
+< R5 OK
+# The connection ends; meanwhile the brightness changes at the device
+# itself. The host comes back and reads the settings again.
+@disconnect
+@at 6000000
+@change brightness=30
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 SETTINGS
+< R2 SETTING brightness int min=0 max=100 step=10 unit=% value=30 label="LED brightness"
+< R2 OK

@@ -1,0 +1,42 @@
+# A firmware's own rule MAY keep a firmware on trial sooner than the rule
+# of section 8, but only after a valid HELLO; whichever rule keeps it,
+# the device buffers KEPT (sections 4.4 and 8). For a firmware with such
+# a rule, which the test brings about with @keep.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 update=4096/128
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 trial=0
+> C2 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+< R2 OK chunk=128
+> C3 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R3 OK
+> C4 UPDATE DATA 128 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R4 OK
+> C5 UPDATE DATA 256 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW0=
+< R5 OK
+> C6 UPDATE END
+< R6 OK
+> C7 UPDATE APPLY
+< R7 OK
+@restart boot=2B7E1516 fw=0.2.0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name="" boot=2B7E1516 cfg=none last=0 trial=1
+> C2 START
+< R2 OK first=1
+@at 5000000
+@keep
+< E1 KEPT 5000000
+> A1
+> C3 HELLO 1
+< R3 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name="" boot=2B7E1516 cfg=none last=1 trial=0

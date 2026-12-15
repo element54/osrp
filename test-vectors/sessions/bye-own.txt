@@ -1,0 +1,26 @@
+# Without a configuration, BYE and the end of the connection change
+# nothing about the device's own operation (sections 4.6 and 4.7): here
+# it keeps driving pin 5. For a firmware whose own operation drives an
+# output; BYE with a configuration: bye.txt.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@own 5 L
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 BYE
+< R2 OK
+@out 5 L
+> C3 HELLO 1
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+@out 5 L
+@disconnect
+@out 5 L

@@ -1,0 +1,40 @@
+# No room for another TCP connection (section 3): the device closes the
+# oldest TCP connection that is not active, so that a half-open one left
+# by a Wi-Fi break never keeps a host out. This device has room for two
+# TCP connections.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 tcp=2
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect tcp a
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+# A second connection that is never greeted, e.g. left by a host that
+# looked for devices; it is not active.
+@connect tcp b
+> C1 PING
+# The Wi-Fi breaks: a stays active, half-open. A third connection, the
+# host coming back, finds no room: b is closed, the oldest one not
+# active, though a is older.
+@vanish a
+@connect tcp c
+@closed b
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+@closed a
+# A host on the serial link takes over, and c ends. Of two connections
+# not active, the older is closed.
+@connect serial s
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+@closed c
+@connect tcp d
+@connect tcp e
+@connect tcp f
+@closed d

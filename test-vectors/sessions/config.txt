@@ -1,175 +1,198 @@
-# Configuration (section 4.3): lines refused one by one, a spoiled
-# collection, checks of the whole, the configuration before staying,
-# fields refused or ignored, and lines that replace earlier ones.
+# Configuration (section 4.3): CFG BEGIN, CFG IN, CFG OUT and CFG END;
+# each line answered at once with what is wrong with that line alone; a
+# refused line spoils the collection, and CFG END then answers the code
+# of the first refused line, unless it has a fault of its own, which comes
+# first; the configuration before stays in force then; the last line for
+# a pin counts; CFG BEGIN while collecting starts afresh, also after a
+# refused line; other commands between leave the collection as it is;
+# after CFG END, whatever it answers, and after a valid HELLO nothing is
+# being collected; the id of CFG END; an empty configuration.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
 @pin 5 GPIO5 in,out,pullup,pulldown
 @pin 6 GPIO6 in,out,pullup,pulldown
 @pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @at 1000000
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
-> C2 CFG BEGIN
-< R2 OK
-> C3 CFG IN 129
-< R3 ERR bad_args
-> C4 CFG IN 4 pull=up debounce=500
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+# Nothing is being collected.
+> C2 CFG IN 4
+< R2 ERR not_configured
+> C3 CFG END id=a
+< R3 ERR not_configured
+> C4 CFG BEGIN
 < R4 OK
-# The refused line spoils it.
-> C5 CFG END
-< R5 ERR bad_args
-> C6 HELLO 1 resume=5E55000000000001
-< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1
-# Nothing is being collected any more.
-> C7 CFG IN 4
-< R7 ERR not_configured
-> C8 CFG END
-< R8 ERR not_configured
+> C5 CFG IN 4 pull=up debounce=500
+< R5 OK
+> C6 CFG OUT 6 off=H
+< R6 OK
+> C7 CFG END id=first
+< R7 OK
+> C8 IO
+< R8 LEVEL 4 H
+< R8 LEVEL 6 H
+< R8 OK
+# Each line is checked alone. The first refused line spoils the
+# collection, even though a later line names the same pin and is fine.
 > C9 CFG BEGIN
 < R9 OK
-> C10 CFG IN 4 pull=up debounce=500
-< R10 OK
-> C11 CFG IN 5 pull=up debounce=500
+> C10 CFG OUT 46 off=H
+< R10 ERR pin_cannot
+> C11 CFG IN 46
 < R11 OK
-> C12 CFG OUT 6 init=H safe=L
-< R12 OK
-> C13 CFG OUT 7 init=H safe=L
-< R13 OK
-> C14 CFG WATCHDOG 2000
-< R14 OK
-> C15 CFG END
-< R15 OK cfg=9BDFC976DB57CED0
-@out 6 L
-# Each line checked alone; END answers the first refusal.
-> C16 CFG BEGIN
-< R16 OK
-> C17 CFG IN 9
-< R17 ERR no_such_pin
-> C18 CFG OUT 46
-< R18 ERR pin_cannot
-> C19 CFG IN 46 pull=up
-< R19 ERR pin_cannot
-> C20 CFG OUT 4 init=X
-< R20 ERR bad_args
-> C21 CFG END
-< R21 ERR no_such_pin
-> C22 HELLO 1 resume=5E55000000000002
-< R22 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=3 session=5E55000000000003 safe=1
-@out 6 L
-# Lines fine alone, wrong together.
-> C23 CFG BEGIN
-< R23 OK
-> C24 CFG IN 4
-< R24 OK
-> C25 CFG OUT 4
-< R25 OK
-> C26 CFG END
-< R26 ERR pin_in_use
-> C27 CFG BEGIN
-< R27 OK
-> C28 CFG IN 4
-< R28 OK
-> C29 CFG LINK 4 6 when=L set=L
-< R29 OK
-> C30 CFG END
-< R30 ERR not_configured
-> C31 HELLO 1 resume=5E55000000000003
-< R31 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=4 session=5E55000000000004 safe=1
-# Storing needs the capability persist.
-> C32 CFG BEGIN
-< R32 OK
-> C33 CFG IN 4
+> C12 CFG IN 9
+< R12 ERR no_such_pin
+> C13 CFG IN 129
+< R13 ERR bad_args
+> C14 CFG END id=second
+< R14 ERR pin_cannot
+# The configuration before stays in force, and nothing is being collected.
+> C15 CFG IN 5
+< R15 ERR not_configured
+> C16 HELLO 1
+< R16 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=first last=0
+# A fault of CFG END itself (no id) comes before that of a refused line.
+> C17 CFG BEGIN
+< R17 OK
+> C18 CFG IN 9
+< R18 ERR no_such_pin
+> C19 CFG END
+< R19 ERR bad_args
+# Lines refused with bad_args: a pin out of 1-128, a field the line does
+# not define, a field twice, a value out of its range or of the wrong
+# form, CFG OUT without off=. A pin the device has that cannot do it:
+# pin_cannot.
+> C20 CFG BEGIN
+< R20 OK
+> C21 CFG IN 0
+< R21 ERR bad_args
+> C22 CFG IN 4 colour=red
+< R22 ERR bad_args
+> C23 CFG IN 4 pull=up pull=down
+< R23 ERR bad_args
+> C24 CFG IN 4 pull=sideways
+< R24 ERR bad_args
+> C25 CFG IN 4 debounce=1000001
+< R25 ERR bad_args
+> C26 CFG IN 4 debounce=-1
+< R26 ERR bad_args
+> C27 CFG IN 4 chaos=X
+< R27 ERR bad_args
+> C28 CFG IN 46 pull=up
+< R28 ERR pin_cannot
+> C29 CFG OUT 6
+< R29 ERR bad_args
+> C30 CFG OUT 6 off=X
+< R30 ERR bad_args
+> C31 CFG OUT 6 off=H chaos=1
+< R31 ERR bad_args
+> C32 CFG OUT 6 off=H pull=up
+< R32 ERR bad_args
+> C33 CFG IN 4 pull=up debounce=1000000 chaos=L
 < R33 OK
-> C34 CFG END save=1
-< R34 ERR unsupported
-> C35 HELLO 1 resume=5E55000000000004
-< R35 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=9BDFC976DB57CED0 last=0 conn=5 session=5E55000000000005 safe=1
-# BEGIN while collecting starts afresh.
-> C36 CFG BEGIN
-< R36 OK
-> C37 CFG IN 4
+> C34 CFG END id=third
+< R34 ERR bad_args
+# The id: a token of 1-32 bytes of A-Z, a-z, 0-9, _ and -, but none.
+> C35 CFG BEGIN
+< R35 OK
+> C36 CFG END id=none
+< R36 ERR bad_args
+> C37 CFG BEGIN
 < R37 OK
-> C38 CFG BEGIN
-< R38 OK
-> C39 CFG IN 5
+> C38 CFG END id=club.2
+< R38 ERR bad_args
+> C39 CFG BEGIN
 < R39 OK
-> C40 CFG END
-< R40 OK cfg=28F6154152B31B5C
-> C41 IO
-< R41 LEVEL 5 H
+> C40 CFG END id=
+< R40 ERR bad_args
+> C41 CFG BEGIN
 < R41 OK
-# A later WATCHDOG replaces an earlier one: 3000, not 1500.
-> C42 CFG BEGIN
-< R42 OK
-> C43 CFG OUT 6 init=H safe=L
-< R43 OK
-> C44 CFG WATCHDOG 1500
+> C42 CFG END id=abcdefghijklmnopqrstuvwxyz0123456
+< R42 ERR bad_args
+> C43 HELLO 1
+< R43 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=first last=0
+# The last line for a pin counts, also when it turns an output into an
+# input; unknown fields of CFG END are ignored.
+> C44 CFG BEGIN
 < R44 OK
-> C45 CFG WATCHDOG 3000
+> C45 CFG OUT 4 off=L
 < R45 OK
-> C46 CFG END
-< R46 OK cfg=C54592A394C4918F
-> C47 OUT 6=H
+> C46 CFG IN 4 pull=up
+< R46 OK
+> C47 CFG IN 6
 < R47 OK
-@out 6 H
-@at 2500000
-@out 6 H
-@at 3999999
-@out 6 H
-@at 4000000
-@out 6 L
-> C48 CFG CLEAR
+> C48 CFG OUT 6 off=H
 < R48 OK
-> C49 HELLO 1 resume=5E55000000000005
-< R49 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=1 conn=6 session=5E55000000000006 safe=1
-# A field a configuration line does not define, or one given twice, is
-# refused; fields CFG END does not know are ignored.
-> C50 CFG BEGIN
+> C49 CFG END id=Club_2-B colour=red
+< R49 OK
+> C50 IO
+< R50 LEVEL 4 H
+< R50 LEVEL 6 H
 < R50 OK
-> C51 CFG IN 4 colour=red
-< R51 ERR bad_args
-> C52 CFG IN 4 pull=up pull=down
-< R52 ERR bad_args
-> C53 CFG END colour=red
-< R53 ERR bad_args
-> C54 CFG BEGIN
+# CFG BEGIN while collecting starts afresh, also after a refused line,
+# which spoils that collection only; other commands between leave the
+# collection as it is, and IO shows the configuration in force.
+> C51 CFG BEGIN
+< R51 OK
+> C52 CFG IN 9
+< R52 ERR no_such_pin
+> C53 CFG BEGIN
+< R53 OK
+> C54 CFG IN 4 pull=up
 < R54 OK
-> C55 CFG IN 4
-< R55 OK
-> C56 CFG END colour=red
-< R56 OK cfg=28B9C239B8590647
-# The watchdog cannot be off.
-> C57 CFG BEGIN
+> C55 PING
+< R55 OK 1000000
+> C56 IO
+< R56 LEVEL 4 H
+< R56 LEVEL 6 H
+< R56 OK
+> C57 CFG OUT 7 off=H
 < R57 OK
-> C58 CFG OUT 6
+> C58 CFG END id=abcdefghijklmnopqrstuvwxyz012345
 < R58 OK
-> C59 CFG WATCHDOG 0
-< R59 ERR bad_args
-> C60 CFG END
-< R60 ERR bad_args
-# A later line for the same pin replaces an earlier one; the same link
-# twice is refused.
-> C61 CFG BEGIN
+> C59 IO
+< R59 LEVEL 4 H
+< R59 LEVEL 7 H
+< R59 OK
+# A valid HELLO drops what is collected; a refused one does not.
+> C60 CFG BEGIN
+< R60 OK
+> C61 CFG IN 5
 < R61 OK
-> C62 CFG IN 4
-< R62 OK
-> C63 CFG IN 4 pull=up
-< R63 OK
-> C64 CFG END
-< R64 OK cfg=30E26EE807CE0A00
-> C65 CFG BEGIN
+> C62 HELLO 1
+< R62 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=abcdefghijklmnopqrstuvwxyz012345 last=0
+> C63 CFG END id=fourth
+< R63 ERR not_configured
+> C64 CFG BEGIN
+< R64 OK
+> C65 CFG IN 5
 < R65 OK
-> C66 CFG IN 4
-< R66 OK
-> C67 CFG OUT 6
+> C66 HELLO 2
+< R66 ERR unsupported proto=1.0
+> C67 CFG END id=fifth
 < R67 OK
-> C68 CFG LINK 4 6 when=L set=L
+# A new connection needs a valid HELLO, which drops it too.
+> C68 CFG BEGIN
 < R68 OK
-> C69 CFG LINK 4 6 when=L set=L
+> C69 CFG IN 4
 < R69 OK
-> C70 CFG END
-< R70 ERR bad_args
+@disconnect
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=fifth last=0
+> C2 CFG END id=sixth
+< R2 ERR not_configured
+# An empty configuration is allowed: no pin is configured.
+> C3 CFG BEGIN
+< R3 OK
+> C4 CFG END id=empty
+< R4 OK
+> C5 IO
+< R5 OK
+> C6 HELLO 1
+< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=empty last=0

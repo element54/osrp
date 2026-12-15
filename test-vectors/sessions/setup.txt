@@ -1,0 +1,53 @@
+# Setting up from the device's own operation (section 4.3): the own
+# operation has the relays at pins 6 and 7 on (L). A pin that already is
+# an output keeps its level when the configuration comes into force, so
+# after CFG END the host sets the outputs it wants off to off with OUT;
+# a new output (the lamp at pin 5) starts at its off level. Later the
+# host switches the relays on, once it has taken in the events.
+@for device host
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@own 6 L
+@own 7 L
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 pull=up debounce=500
+< R3 OK
+> C4 CFG OUT 5 off=L chaos=0
+< R4 OK
+> C5 CFG OUT 6 off=H
+< R5 OK
+> C6 CFG OUT 7 off=H
+< R6 OK
+> C7 CFG END id=k1
+< R7 OK
+@out 5 L
+@out 6 L
+@out 7 L
+> C8 OUT 5=L 6=H 7=H
+< R8 OK
+@out 6 H
+@out 7 H
+> C9 START
+< R9 OK first=1
+> C10 IO
+< R10 LEVEL 4 H
+< R10 LEVEL 5 L
+< R10 LEVEL 6 H
+< R10 LEVEL 7 H
+< R10 OK
+@at 5000000
+> C11 OUT 6=L 7=L
+< R11 OK
+@out 6 L
+@out 7 L

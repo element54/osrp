@@ -1,0 +1,53 @@
+# BYE (sections 3, 4.6 and 4.7): with a configuration in force, the
+# outputs go to off at once and the configuration ends; the own operation
+# keeps them off until someone acts at the device. The connection is no
+# longer active, so only HELLO is answered on it. The buffer stays.
+# BYE without a configuration: bye-own.txt.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 debounce=0
+< R3 OK
+> C4 CFG OUT 6 off=H
+< R4 OK
+> C5 CFG OUT 7 off=L
+< R5 OK
+> C6 CFG END id=y1
+< R6 OK
+> C7 START
+< R7 OK first=1
+> C8 OUT 6=L 7=H
+< R8 OK
+@out 6 L
+@out 7 H
+@edge 4 L 1100000
+< E1 IN 4 L 1100000
+> C9 BYE
+< R9 OK
+@out 6 H
+@out 7 L
+# Not active: dropped.
+> C10 PING
+> C11 START
+@edge 4 H 1200000
+@at 60000000
+@out 6 H
+@out 7 L
+> C12 HELLO 1
+< R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=1
+> C13 START
+< R13 OK first=1
+< E1 IN 4 L 1100000
+> A1

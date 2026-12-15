@@ -1,38 +1,45 @@
-# Debouncing (section 4.4): a change carries the time of its first edge,
-# bounces within the debounce time belong to it, a pulse too short is not
-# reported, an input without debounce reports at once, and an unchanged
-# input keeps a change under way across a new configuration.
+# Debouncing (section 4.4): a change carries the time of its first edge;
+# an edge less than debounce after the one before belongs to the same
+# change, even if the level went back in between; the change is reported
+# once the input has stayed at its new level for debounce (that long
+# counts); a pulse back at the reported level before that is not
+# reported; an input without debounce reports at once; changes due at the
+# same instant are buffered by ascending pin; the times of events need not
+# rise with their numbers.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
 @pin 5 GPIO5 in,out,pullup,pulldown
 @pin 6 GPIO6 in,out,pullup,pulldown
 @pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @at 1000000
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
 > C2 CFG BEGIN
 < R2 OK
 > C3 CFG IN 4 pull=up debounce=500
 < R3 OK
-> C4 CFG IN 5 pull=up debounce=0
+> C4 CFG IN 5 pull=up debounce=500
 < R4 OK
-> C5 CFG END
-< R5 OK cfg=0F8ED0E2FBB3BF6E
-> C6 START from=1
-< R6 LEVEL 4 H
-< R6 LEVEL 5 H
+> C5 CFG IN 46 debounce=0
+< R5 OK
+> C6 CFG IN 8 pull=up debounce=20000
 < R6 OK
+> C7 CFG END id=d
+< R7 OK
+> C8 START
+< R8 OK first=1
 # A pass with a bounce: low, high again after 50 µs, low after 30 µs more.
 @edge 4 L 2000000
 @edge 4 H 2000050
 @edge 4 L 2000080
 # Stable for 499 µs since the last edge: not yet.
 @at 2000579
-# Stable for 500 µs: reported, at the first edge.
+# Stable for 500 µs: reported, with the time of the first edge.
 @at 2000580
 < E1 IN 4 L 2000000
 > A1
@@ -42,35 +49,45 @@
 @at 2200000
 # Long after that pulse, a change starts afresh.
 @edge 4 H 2300000
+@at 2300499
 @at 2300500
 < E2 IN 4 H 2300000
 > A2
 # Without debounce, the change is reported at its edge.
-@edge 5 L 2400000
-< E3 IN 5 L 2400000
+@edge 46 L 2400000
+< E3 IN 46 L 2400000
 > A3
-# Bounces each closer than 500 µs: one change, longer than the debounce
-# time from its first edge.
+@edge 46 H 2400010
+< E4 IN 46 H 2400010
+> A4
+# Edges each less than 500 µs after the one before: one change, reported
+# 500 µs after the last edge, longer than the debounce time after the
+# first.
 @edge 4 L 2500000
 @edge 4 H 2500400
 @edge 4 L 2500800
 @at 2501299
 @at 2501300
-< E4 IN 4 L 2500000
-> A4
-# A configuration that keeps the input's line unchanged keeps a change under
-# way: it is reported 500 µs after its first edge all the same.
+< E5 IN 4 L 2500000
+> A5
+# Two changes due at the same instant: buffered by ascending pin, though
+# the edge of pin 5 came first.
+@edge 5 L 2600000
 @edge 4 H 2600000
-@at 2600200
-> C7 CFG BEGIN
-< R7 OK
-> C8 CFG IN 4 pull=up debounce=500
-< R8 OK
-> C9 CFG IN 5 pull=up debounce=0
-< R9 OK
-> C10 CFG END
-< R10 OK cfg=0F8ED0E2FBB3BF6E
 @at 2600499
 @at 2600500
-< E5 IN 4 H 2600000
-> A5
+< E6 IN 4 H 2600000
+< E7 IN 5 L 2600000
+> A7
+# Pin 8, with a longer debounce, goes low before pin 4, but pin 4 is
+# reported first: E9 is older than E8.
+@edge 8 L 2700000
+@edge 4 L 2701000
+@at 2701499
+@at 2701500
+< E8 IN 4 L 2701000
+> A8
+@at 2719999
+@at 2720000
+< E9 IN 8 L 2700000
+> A9

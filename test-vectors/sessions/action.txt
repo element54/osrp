@@ -1,0 +1,72 @@
+# Someone acts at the device (section 4.6), e.g. presses a button, as its
+# firmware documents. While a connection is active this does not end host
+# operation. Once the active connection has ended (here a Bluetooth LE
+# link lost), every configured output goes to off, the configuration ends
+# (cfg=none) and the own operation runs again, which keeps those outputs
+# off until someone acts at the device again; the buffer stays.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@own 6 L
+@connect ble b
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 debounce=0
+< R3 OK
+> C4 CFG OUT 6 off=H
+< R4 OK
+> C5 CFG OUT 7 off=H
+< R5 OK
+> C6 CFG END id=a1
+< R6 OK
+@out 6 L
+@out 7 H
+> C7 START
+< R7 OK first=1
+> C8 OUT 7=L
+< R8 OK
+@out 7 L
+# An action while the connection is active changes nothing.
+@act
+@out 6 L
+@out 7 L
+@edge 4 L 1100000
+< E1 IN 4 L 1100000
+> A1
+> C9 HELLO 1
+< R9 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=a1 last=1
+> C10 START
+< R10 OK first=2
+# The link is lost; nothing changes until someone acts.
+@disconnect
+@edge 4 H 1200000
+@at 5000000
+@out 6 L
+@out 7 L
+@act
+@out 6 H
+@out 7 H
+@at 60000000
+@out 6 H
+@out 7 H
+# Pin 4 is no longer configured: no event.
+@edge 4 L 60100000
+@connect ble b2
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=2
+> C2 START
+< R2 OK first=2
+< E2 IN 4 H 1200000
+> A2
+> C3 OUT 6=L
+< R3 ERR not_configured
+@out 6 H

@@ -1,0 +1,31 @@
+# A host without state, e.g. just started, meets a device whose buffer
+# holds events another host did not acknowledge (section 4.4): having
+# none of this boot, it counts from first, as if it had taken in every
+# event before it, takes in the rest and acknowledges them. Its own
+# configuration is not in force, so it configures the device. The device
+# has run for 50 s; another host configured it and acknowledged events up
+# to 3.
+@for host
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 50000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=club2 last=5
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 pull=up debounce=500
+< R3 OK
+> C4 CFG END id=n1
+< R4 OK
+> C5 START
+< R5 OK first=4
+< E4 IN 4 L 41000000
+< E5 IN 4 H 41003000
+> A5
+@taken 4 5

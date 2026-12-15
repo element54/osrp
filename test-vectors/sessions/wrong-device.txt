@@ -1,0 +1,18 @@
+# A host that wants a certain device checks the uid in the response to
+# HELLO (section 4.1). The host here is set up for the device of
+# @device; another one answers, which has run for a while, configured by
+# another host. The host closes the connection without BYE, which
+# switches nothing there.
+@for host
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 60000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=0A1B2C3D4E5F name="Kitchen" boot=5D21A7F0 cfg=club2 last=17
+@end

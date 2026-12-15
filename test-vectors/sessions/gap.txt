@@ -1,66 +1,78 @@
-# An event lost on the way, and one that arrives corrupt: the host asks
-# for the first missing one with N, and the device sends from there.
+# Events lost on the way (section 4.4): the host takes in every event
+# exactly once and in order. When it sees a gap (an event lost, or one
+# that arrived corrupt and was dropped) or a tick whose last is above the
+# last event it took in, it sends START again as its next command, and
+# the device sends every buffered event again; the host drops those it
+# has. Ticks before the final response to START do not count.
 @for device host
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
 @pin 5 GPIO5 in,out,pullup,pulldown
 @pin 6 GPIO6 in,out,pullup,pulldown
 @pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @at 1000000
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
-> C2 CAPS
-< R2 CAP io
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CFG BEGIN
 < R2 OK
-> C3 PINS
-< R3 PIN 4 GPIO4 in,out,pullup,pulldown
-< R3 PIN 5 GPIO5 in,out,pullup,pulldown
-< R3 PIN 6 GPIO6 in,out,pullup,pulldown
-< R3 PIN 7 GPIO7 in,out,pullup,pulldown
-< R3 PIN 46 GPIO46 in
+> C3 CFG IN 4 debounce=0
 < R3 OK
-> C4 CFG BEGIN
+> C4 CFG IN 5 debounce=0
 < R4 OK
-> C5 CFG IN 4 pull=up debounce=500
+> C5 CFG END id=g1
 < R5 OK
-> C6 CFG IN 5 pull=up debounce=500
-< R6 OK
-> C7 CFG OUT 6 init=H safe=L
-< R7 OK
-> C8 CFG OUT 7 init=H safe=L
-< R8 OK
-> C9 CFG WATCHDOG 2000
-< R9 OK
-> C10 CFG END
-< R10 OK cfg=9BDFC976DB57CED0
-@out 6 L
-@out 7 L
-> C11 START from=1
-< R11 LEVEL 4 H
-< R11 LEVEL 5 H
-< R11 OK
-@edge 4 L 1500000
-@at 1501000
-< E1 IN 4 L 1500000
-@edge 4 H 1502000
-@at 1503000
-<- E2 IN 4 H 1502000
-@edge 5 L 1504000
-@at 1505000
-< E3 IN 5 L 1504000
-> N2
-< E2 IN 4 H 1502000
-< E3 IN 5 L 1504000
+> C6 START
+< R6 OK first=1
+@edge 4 L 2000000
+< E1 IN 4 L 2000000
+> A1
+# E2 is lost: E3 shows the gap.
+@edge 4 H 2100000
+<- E2 IN 4 H 2100000
+@edge 4 L 2200000
+< E3 IN 4 L 2200000
+> C7 START
+< R7 OK first=2
+< E2 IN 4 H 2100000
+< E3 IN 4 L 2200000
 > A3
-@taken 1 2 3
-@edge 5 H 1600000
-@at 1601000
-<- E4 IN 5 H 1600000
-<! E4 IN 5 H 1600000 *0000
-> N4
-< E4 IN 5 H 1600000
-> A4
-@taken 1 2 3 4
+# E4 arrives corrupt and is dropped: E5 shows the gap.
+@edge 5 L 2300000
+<- E4 IN 5 L 2300000
+<! E4 IN 5 L 2300000 *0000
+@edge 5 H 2400000
+< E5 IN 5 H 2400000
+> C8 START
+< R8 OK first=4
+< E4 IN 5 L 2300000
+< E5 IN 5 H 2400000
+> A5
+# The last event is lost: the next tick shows it.
+@edge 4 H 2500000
+<- E6 IN 4 H 2500000
+@at 2750000
+< T 2750000 6
+> C9 START
+< R9 OK first=6
+< E6 IN 4 H 2500000
+> A6
+# E7 is taken in, but its acknowledgement does not reach the device; E8
+# is lost. A tick before the response to START asks for nothing more; the
+# host drops E7, sent again.
+@edge 4 L 2800000
+< E7 IN 4 L 2800000
+@edge 5 L 2900000
+<- E8 IN 5 L 2900000
+@at 3000000
+< T 3000000 8
+> C10 START
+< T 3000000 8
+< R10 OK first=7
+< E7 IN 4 L 2800000
+< E8 IN 5 L 2900000
+> A8
+@taken 1 2 3 4 5 6 7 8

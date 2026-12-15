@@ -1,0 +1,220 @@
+# The example of section 10, line by line: an analog track with two
+# lanes. The device was running on its own, its firmware having the power
+# on (the relays at pins 6 and 7, on at L). Between the two blocks of the
+# example, events 3 to 38 come and are taken in, then the Wi-Fi drops
+# while cars still pass (events 39 and 40), and the host comes back.
+@for device host
+@device fw=0.1.0 board=esp32-s3 uid=3A6B0E52C891 boot=9E04C3B7
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@at 1000000
+@power-on
+@own 6 L
+@own 7 L
+@connect tcp
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=3A6B0E52C891 name="" boot=9E04C3B7 cfg=none last=0
+> C2 CAPS
+< R2 CAP io
+< R2 OK
+> C3 PINS
+< R3 PIN 4 GPIO4 in,out,pullup,pulldown
+< R3 PIN 5 GPIO5 in,out,pullup,pulldown
+< R3 PIN 6 GPIO6 in,out,pullup,pulldown
+< R3 PIN 7 GPIO7 in,out,pullup,pulldown
+< R3 PIN 8 GPIO8 in,out,pullup,pulldown
+< R3 OK
+> C4 CFG BEGIN
+< R4 OK
+> C5 CFG IN 4 pull=up debounce=500
+< R5 OK
+> C6 CFG IN 5 pull=up debounce=500
+< R6 OK
+> C7 CFG IN 8 pull=up debounce=20000 chaos=L
+< R7 OK
+> C8 CFG OUT 6 off=H
+< R8 OK
+> C9 CFG OUT 7 off=H
+< R9 OK
+> C10 CFG END id=club2
+< R10 OK
+@out 6 L
+@out 7 L
+> C11 START
+< R11 OK first=1
+> C12 OUT 6=L 7=L
+< R12 OK
+@at 1520003
+< T 1520003 0
+@edge 4 L 1734550
+@at 1735050
+< E1 IN 4 L 1734550
+@edge 4 H 1741020
+@at 1741520
+< E2 IN 4 H 1741020
+> A2
+@at 1770001
+< T 1770001 2
+@at 1803112
+> C13 PING
+< R13 OK 1803112
+@edge 5 L 4000000
+@at 4000500
+< E3 IN 5 L 4000000
+@edge 5 H 4006470
+@at 4006970
+< E4 IN 5 H 4006470
+> A4
+@edge 4 L 6412345
+@at 6412845
+< E5 IN 4 L 6412345
+@edge 4 H 6418852
+@at 6419352
+< E6 IN 4 H 6418852
+> A6
+@edge 5 L 8824690
+@at 8825190
+< E7 IN 5 L 8824690
+@edge 5 H 8831234
+@at 8831734
+< E8 IN 5 H 8831234
+> A8
+@edge 4 L 11237035
+@at 11237535
+< E9 IN 4 L 11237035
+@edge 4 H 11243616
+@at 11244116
+< E10 IN 4 H 11243616
+> A10
+@edge 5 L 13649380
+@at 13649880
+< E11 IN 5 L 13649380
+@edge 5 H 13655998
+@at 13656498
+< E12 IN 5 H 13655998
+> A12
+@edge 4 L 16061725
+@at 16062225
+< E13 IN 4 L 16061725
+@edge 4 H 16068380
+@at 16068880
+< E14 IN 4 H 16068380
+> A14
+@edge 5 L 41061725
+@at 41062225
+< E15 IN 5 L 41061725
+@edge 5 H 41068417
+@at 41068917
+< E16 IN 5 H 41068417
+> A16
+@edge 4 L 43474070
+@at 43474570
+< E17 IN 4 L 43474070
+@edge 4 H 43480799
+@at 43481299
+< E18 IN 4 H 43480799
+> A18
+@edge 5 L 45886415
+@at 45886915
+< E19 IN 5 L 45886415
+@edge 5 H 45893181
+@at 45893681
+< E20 IN 5 H 45893181
+> A20
+@edge 4 L 48298760
+@at 48299260
+< E21 IN 4 L 48298760
+@edge 4 H 48305563
+@at 48306063
+< E22 IN 4 H 48305563
+> A22
+@edge 5 L 50711105
+@at 50711605
+< E23 IN 5 L 50711105
+@edge 5 H 50717945
+@at 50718445
+< E24 IN 5 H 50717945
+> A24
+@edge 4 L 53123450
+@at 53123950
+< E25 IN 4 L 53123450
+@edge 4 H 53130327
+@at 53130827
+< E26 IN 4 H 53130327
+> A26
+@edge 5 L 78123450
+@at 78123950
+< E27 IN 5 L 78123450
+@edge 5 H 78130364
+@at 78130864
+< E28 IN 5 H 78130364
+> A28
+@edge 4 L 80535795
+@at 80536295
+< E29 IN 4 L 80535795
+@edge 4 H 80542746
+@at 80543246
+< E30 IN 4 H 80542746
+> A30
+@edge 5 L 82948140
+@at 82948640
+< E31 IN 5 L 82948140
+@edge 5 H 82955128
+@at 82955628
+< E32 IN 5 H 82955128
+> A32
+@edge 4 L 85360485
+@at 85360985
+< E33 IN 4 L 85360485
+@edge 4 H 85367510
+@at 85368010
+< E34 IN 4 H 85367510
+> A34
+@edge 5 L 87772830
+@at 87773330
+< E35 IN 5 L 87772830
+@edge 5 H 87779892
+@at 87780392
+< E36 IN 5 H 87779892
+> A36
+@edge 4 L 90185175
+@at 90185675
+< E37 IN 4 L 90185175
+@edge 4 H 90192274
+@at 90192774
+< E38 IN 4 H 90192274
+> A38
+# The Wi-Fi drops. The relays stay as they are; cars still pass.
+@at 95000000
+@vanish
+@edge 5 L 95120400
+@at 95120900
+<- E39 IN 5 L 95120400
+@edge 5 H 95127730
+@at 95128230
+<- E40 IN 5 H 95127730
+@out 6 L
+@out 7 L
+@at 99000000
+@connect tcp back
+> C41 HELLO 1
+< R41 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=3A6B0E52C891 name="" boot=9E04C3B7 cfg=club2 last=40
+@closed main
+> C42 START
+< R42 OK first=39
+< E39 IN 5 L 95120400
+< E40 IN 5 H 95127730
+> A40
+> C43 IO
+< R43 LEVEL 4 H
+< R43 LEVEL 5 H
+< R43 LEVEL 6 L
+< R43 LEVEL 7 L
+< R43 LEVEL 8 H
+< R43 OK
+@out 6 L
+@out 7 L
+@taken 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40

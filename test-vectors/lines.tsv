@@ -1,80 +1,140 @@
-# OSRP line test vectors. Columns are separated by one TAB.
+# OSRP line test vectors (section 2). Columns are separated by one TAB.
 #
 #   ok    <line>  <kind>  <number or ->  <fields after the kind, joined by |>
 #   err   <line>  <error>
 #
-# <line> is the line without its line end. Quoted strings are given
-# unquoted and unescaped in the fields column. Errors: bad_crc (wrong, in
-# lower case or not four digits; a last field that begins with '*' is a
-# checksum), empty, bad_kind (unknown kind letter), bad_number (missing,
-# zero, with a leading zero or out of range, or given where none belongs),
-# no_word (C, R or E without a word), bad_field (empty field, '*' or a byte
-# that is not printable ASCII outside quotes, fields after A or N),
-# bad_quote, too_long (over 255 bytes). Lines with a checksum are signed as
-# a sender must; "unsigned" lines have none, which a device must accept and
-# a host must drop from a device (section 2).
+# <line> is the line as it arrives, without the \n that ends it. {HH}
+# stands for the byte of that hex value (e.g. {0D} for a \r before the
+# line end, {01} for a control byte); no line here has a brace of its own.
+# Each line is read by the end that receives its kind: C and A lines by a
+# device, R, E and T lines by a host. In the fields column the word comes
+# first, then each field as read, a quoted string as its content; it does
+# not show whether a field is an argument (the session vectors do).
+#
+# A line that is not valid is dropped, whatever its fault (section 2); the
+# error names a fault for tests that tell faults apart. It is the first
+# of these checks the line fails, in this order: its length; its checksum
+# (the line ends in a space, '*' and four upper-case hex digits that match
+# what comes before); its fields, from the left, quoted strings included;
+# its kind; its number; its word; the arguments after A; the tick. A
+# reader need not check in this order. An err line may fail more than one
+# check; its error is the first. Every err line but those of bad_crc has a
+# right checksum. Errors:
+#   too_long    over 255 bytes without the line end
+#   bad_crc     no checksum, a wrong one, one in lower case or not of four
+#               digits, also an empty line (a last field that begins with
+#               '*' is a checksum)
+#   bad_kind    a kind that is not C, R, E, A or T
+#   bad_number  a number missing, 0, with a leading zero or a sign, out of
+#               its range (n 1-65535, s 1 to 2^32-1), or after T
+#   no_word     C, R or E without a word
+#   bad_field   an empty field, '*' or a byte that is not printable ASCII
+#               outside quotes, an argument after A
+#   bad_quote   a quoted string not closed, followed by more than a space,
+#               with an escape other than \" and \\ or a control byte, or
+#               a quote inside a token that does not end in '='
+#   bad_tick    T without two numbers, time up to 2^64-1 and last up to
+#               2^32-1, as its first two fields
 ok	C1 HELLO 1 *8B10	C	1	HELLO|1
-ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=024A23FEB0AF9C01 last=0 conn=1 session=3B9F0C21D4E87A65 safe=1 *9A56	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|cfg=024A23FEB0AF9C01|last=0|conn=1|session=3B9F0C21D4E87A65|safe=1
+ok	C1 HELLO 1 *8B10{0D}	C	1	HELLO|1
+ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=track2 last=17 *95D6	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|cfg=track2|last=17
+ok	R1 OK proto=1.0 fw=0.2.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=2B7E1516 cfg=none last=0 trial=1 *080A	R	1	OK|proto=1.0|fw=0.2.0|board=esp32-s3|uid=7C1F0A93D2E4|name=|boot=2B7E1516|cfg=none|last=0|trial=1
+ok	R1 OK name= *BFA6	R	1	OK|name=
+ok	R1 OK name="" *BFBB	R	1	OK|name=
+ok	R1 OK name="Bahn im Kéller" *E832	R	1	OK|name=Bahn im Kéller
+ok	R1 OK name="x *1A2B" *BDAB	R	1	OK|name=x *1A2B
 ok	R2 CAP io *B571	R	2	CAP|io
+ok	R2 CAP update max=4096 *9F96	R	2	CAP|update|max=4096
 ok	R3 PIN 4 GPIO4 in,out,pullup,pulldown *A029	R	3	PIN|4|GPIO4|in,out,pullup,pulldown
 ok	C5 CFG IN 4 pull=up debounce=500 *B784	C	5	CFG|IN|4|pull=up|debounce=500
-ok	C7 CFG OUT 6 init=H safe=L *3B3A	C	7	CFG|OUT|6|init=H|safe=L
-ok	R10 OK cfg=9BDFC976DB57CED0 *4342	R	10	OK|cfg=9BDFC976DB57CED0
-ok	C11 START from=1 *26BD	C	11	START|from=1
-ok	R11 LEVEL 4 H *E76E	R	11	LEVEL|4|H
-ok	E1 IN 4 L 1734550 *5197	E	1	IN|4|L|1734550
-ok	E4294967295 IN 64 H 18446744073709551615 *7438	E	4294967295	IN|64|H|18446744073709551615
-ok	E9 LOST 3 2000000 *FF5F	E	9	LOST|3|2000000
-ok	E10 SAFE 4000000 watchdog *58A1	E	10	SAFE|4000000|watchdog
-ok	E6 SETTING brightness 1500000 *A712	E	6	SETTING|brightness|1500000
-ok	A2 *35E3	A	2	
-ok	N7 *7578	N	7	
-ok	T 1520003 *DC37	T	-	1520003
-ok	L warn "Buffer 80 % full" *B8FA	L	-	warn|Buffer 80 % full
-ok	L info "say \"hi\" \\ bye" *0F7F	L	-	info|say "hi" \ bye
+ok	C7 CFG IN 8 pull=up debounce=20000 chaos=L *1CF1	C	7	CFG|IN|8|pull=up|debounce=20000|chaos=L
+ok	C8 CFG OUT 5 off=L chaos=0 *E749	C	8	CFG|OUT|5|off=L|chaos=0
+ok	C10 CFG END id=club2 *9C7C	C	10	CFG|END|id=club2
+ok	C5 CFG "IN" "4" pull="up" *8907	C	5	CFG|IN|4|pull=up
+ok	C1 HELLO "1" *FDE4	C	1	HELLO|1
+ok	C11 START *A31F	C	11	START
+ok	R11 OK first=18 *90F9	R	11	OK|first=18
+ok	R12 LEVEL 4 H *9F94	R	12	LEVEL|4|H
 ok	C12 OUT 5=H 6=L *90DC	C	12	OUT|5=H|6=L
 ok	R13 ERR no_such_pin "no pin 70" *C912	R	13	ERR|no_such_pin|no pin 70
+ok	R14 ERR unsupported proto=1.0 *1D15	R	14	ERR|unsupported|proto=1.0
+ok	R15 ERR bad_args "say \"hi\" \\ bye" *0487	R	15	ERR|bad_args|say "hi" \ bye
+ok	R16 WAIT *9D67	R	16	WAIT
 ok	C65535 PING *BE79	C	65535	PING
-ok	R1 OK name="Bahn Kéller" *AB8D	R	1	OK|name=Bahn Kéller
+ok	C5 ping *E372	C	5	ping
+ok	C5 PING=1 *C2BB	C	5	PING=1
 ok	R3 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness" *3D4A	R	3	SETTING|brightness|int|min=0|max=100|step=10|unit=%|value=60|label=LED brightness
-ok	R3 SETTING wifi_password secret max=63 empty=0 auth=1 restart=1 pending=1 group="Radio" label="Wi-Fi password" *C5FF	R	3	SETTING|wifi_password|secret|max=63|empty=0|auth=1|restart=1|pending=1|group=Radio|label=Wi-Fi password
+ok	R3 SETTING wifi_password secret max=63 empty=0 restart=1 pending=1 group="Radio" label="Wi-Fi password" *1D14	R	3	SETTING|wifi_password|secret|max=63|empty=0|restart=1|pending=1|group=Radio|label=Wi-Fi password
 ok	C13 SET wifi_ssid="Track \"2\"" *1AB7	C	13	SET|wifi_ssid=Track "2"
-ok	C20 SET beeps= *F1F7	C	20	SET|beeps=
-ok	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 conn=1 safe=0 held=1 *42F7	R	1	OK|proto=1.0|fw=0.1.0|board=esp32-s3|uid=7C1F0A93D2E4|name=Basement|boot=5D21A7F0|conn=1|safe=0|held=1
-ok	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX *7FD2	C	1	XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-ok	R1 OK name="" *BFBB	R	1	OK|name=
-ok	L info "x *1A2B"	L	-	info|x *1A2B
-ok	C1 HELLO 1	C	1	HELLO|1
-ok	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX	C	1	XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+ok	C14 SET beeps= *3386	C	14	SET|beeps=
+ok	C15 NAME "Bahn im Kéller" *42BA	C	15	NAME|Bahn im Kéller
+ok	C30 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96 *8360	C	30	UPDATE|BEGIN|size=300|sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+ok	C33 UPDATE DATA 256 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW0= *5436	C	33	UPDATE|DATA|256|T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW0=
+ok	E1 IN 4 L 1734550 *5197	E	1	IN|4|L|1734550
+ok	E4294967295 IN 128 H 18446744073709551615 *93FE	E	4294967295	IN|128|H|18446744073709551615
+ok	E9 LOST 3 2000000 *FF5F	E	9	LOST|3|2000000
+ok	E12 KEPT 63000000 *2CA3	E	12	KEPT|63000000
+ok	E13 BEEP 3 1500000 colour=blue *671B	E	13	BEEP|3|1500000|colour=blue
+ok	A2 *35E3	A	2	
+ok	A4294967295 *5439	A	4294967295	
+ok	A5 x=1 *1D45	A	5	x=1
+ok	T 1520003 0 *264B	T	-	1520003|0
+ok	T 18446744073709551615 4294967295 *C1A0	T	-	18446744073709551615|4294967295
+ok	T 1520003 17 x=1 *8874	T	-	1520003|17|x=1
+ok	C1 PING colour=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx *DAA5	C	1	PING|colour=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ok	C1 PING colour=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx *DAA5{0D}	C	1	PING|colour=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+err	C1 PING colour=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx *30A8	too_long
 err	E1 IN 4 L 1734550 *0000	bad_crc
-err		empty
-err	X1 HELLO	bad_kind
-err	C HELLO 1	bad_number
-err	C0 HELLO 1	bad_number
-err	C65536 HELLO 1	bad_number
-err	E0 IN 4 L 1	bad_number
-err	E4294967296 IN 4 L 1	bad_number
-err	A	bad_number
-err	T5 1520003	bad_number
-err	C1	no_word
-err	C1  HELLO	bad_field
-err	C1 HELLO 	bad_field
-err	L warn "open	bad_quote
-err	L warn "a"b	bad_quote
-err	L warn "a\x"	bad_quote
-err	R1 OK na"me"	bad_quote
-err	C1 HEL*LO	bad_field
-err	A2 HELLO	bad_field
-err	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX	too_long
 err	C1 HELLO 1 *8b10	bad_crc
 err	C1 HELLO 1 *8B1	bad_crc
-err	C1 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX *8685	too_long
-err	C01 HELLO 1	bad_number
-err	E01 IN 4 L 1	bad_number
-err	R0 OK	bad_number
-err	A0	bad_number
-err	N0	bad_number
-err	C1 NAME Kéller	bad_field
-err	A4294967296	bad_number
-err	N4294967296	bad_number
 err	C1 HELLO 1 *08B10	bad_crc
+err	C1 HELLO 1*8B10	bad_crc
+err	C1 HELLO 1 *8B10 	bad_crc
+err	C1 HELLO 1	bad_crc
+err	A2	bad_crc
+err		bad_crc
+err	X1 HELLO *68BE	bad_kind
+err	Q info "starting" *5E61	bad_kind
+err	Q7 *6635	bad_kind
+err	c1 HELLO 1 *B21D	bad_kind
+err	C HELLO 1 *DC32	bad_number
+err	C0 HELLO 1 *6033	bad_number
+err	C01 HELLO 1 *EC47	bad_number
+err	C65536 HELLO 1 *9EDA	bad_number
+err	C+1 HELLO 1 *8355	bad_number
+err	R0 OK *0ECF	bad_number
+err	E0 IN 4 L 1 *9CF8	bad_number
+err	E01 IN 4 L 1 *4236	bad_number
+err	E4294967296 IN 4 L 1 *C0A9	bad_number
+err	A0 *15A1	bad_number
+err	A *B915	bad_number
+err	A4294967296 *645A	bad_number
+err	T5 1520003 0 *A79F	bad_number
+err	C1 *63E2	no_word
+err	R1 *53A0	no_word
+err	E1 *C944	no_word
+err	C1  HELLO *68C4	bad_field
+err	C1 HELLO 1  *1481	bad_field
+err	 C1 HELLO 1 *145C	bad_field
+err	C1 HEL*LO *C158	bad_field
+err	C1 NAME Kéller *4423	bad_field
+err	C1 NAME a{01}b *72E2	bad_field
+err	C1 NAME a{7F} *551F	bad_field
+err	C1 HELLO{09}1 *376E	bad_field
+err	A2 HELLO *D481	bad_field
+err	A2 "x" *33F5	bad_field
+err	R1 OK name="open *E69C	bad_quote
+err	R1 OK name="a\" *138C	bad_quote
+err	R1 OK name="a"b *701E	bad_quote
+err	R1 OK "a""b" *A929	bad_quote
+err	R1 OK name="a\x" *4B06	bad_quote
+err	R1 OK na"me" *60D1	bad_quote
+err	R1 OK name="a{01}b" *BB21	bad_quote
+err	R1 OK name="a{7F}" *4039	bad_quote
+err	T 1520003 *DC37	bad_tick
+err	T *FB81	bad_tick
+err	T 1520003 0 5 *35FF	bad_tick
+err	T 01 0 *9E58	bad_tick
+err	T 1520003 last=0 *E5B3	bad_tick
+err	T 18446744073709551616 0 *5EF1	bad_tick
+err	T 1520003 4294967296 *5C59	bad_tick

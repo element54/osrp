@@ -1,0 +1,117 @@
+# Falling back (sections 4.6 and 8): until the device keeps a firmware on
+# trial, every restart, whatever its cause, starts the firmware before
+# again, with a new boot and trial=0. Once kept, the new firmware stays.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 update=4096/128
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 trial=0
+> C2 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+< R2 OK chunk=128
+> C3 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R3 OK
+> C4 UPDATE DATA 128 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R4 OK
+> C5 UPDATE DATA 256 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW0=
+< R5 OK
+> C6 UPDATE END
+< R6 OK
+> C7 UPDATE APPLY
+< R7 OK
+@restart boot=2B7E1516 fw=0.2.0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name="" boot=2B7E1516 cfg=none last=0 trial=1
+# The power fails before the firmware is kept.
+@restart boot=6BC1BEE2 fw=0.1.0 cause=power
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=6BC1BEE2 cfg=none last=0 trial=0
+> C2 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+< R2 OK chunk=128
+> C3 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R3 OK
+> C4 UPDATE DATA 128 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R4 OK
+> C5 UPDATE DATA 256 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW0=
+< R5 OK
+> C6 UPDATE END
+< R6 OK
+> C7 UPDATE APPLY
+< R7 OK
+@restart boot=AE2D8A57 fw=0.2.0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name="" boot=AE2D8A57 cfg=none last=0 trial=1
+# RESTART during the trial brings the firmware before back.
+> C2 RESTART
+< R2 OK
+@restart boot=1E03AC9C fw=0.1.0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=1E03AC9C cfg=none last=0 trial=0
+> C2 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+< R2 OK chunk=128
+> C3 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R3 OK
+> C4 UPDATE DATA 128 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R4 OK
+> C5 UPDATE DATA 256 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW0=
+< R5 OK
+> C6 UPDATE END
+< R6 OK
+> C7 UPDATE APPLY
+< R7 OK
+@restart boot=9EB76FAC fw=0.2.0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name="" boot=9EB76FAC cfg=none last=0 trial=1
+# Any other restart, e.g. a crash or a watchdog, too.
+@at 30000000
+@restart boot=45AF8E51 fw=0.1.0 cause=other
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=45AF8E51 cfg=none last=0 trial=0
+> C2 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+< R2 OK chunk=128
+> C3 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R3 OK
+> C4 UPDATE DATA 128 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R4 OK
+> C5 UPDATE DATA 256 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW0=
+< R5 OK
+> C6 UPDATE END
+< R6 OK
+> C7 UPDATE APPLY
+< R7 OK
+@restart boot=30C81C46 fw=0.2.0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name="" boot=30C81C46 cfg=none last=0 trial=1
+# Kept: a restart after that keeps the new firmware.
+> C2 START
+< R2 OK first=1
+@at 61000000
+> C3 PING
+< E1 KEPT 61000000
+< R3 OK 61000000
+@restart boot=A35CE411 cause=power
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.2.0 board=test uid=7C1F0A93D2E4 name="" boot=A35CE411 cfg=none last=0 trial=0

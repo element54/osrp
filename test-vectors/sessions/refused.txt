@@ -1,0 +1,97 @@
+# A command answered ERR changes nothing (section 2), whatever the
+# command; each refusal here is followed by a line that shows it. The
+# exceptions, which their sections state, are elsewhere: a refused CFG
+# IN or CFG OUT spoils the collection and CFG END ends it whatever it
+# answers (config.txt), a refused UPDATE BEGIN, DATA, END or APPLY ends
+# an update under way (update-refused.txt), and a line that keeps a
+# firmware on trial keeps it whatever the answer (update-trial.txt).
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 update=4096/128
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@setting brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 trial=0
+# A refused CFG BEGIN does not start afresh: the lines collected stay.
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 debounce=0
+< R3 OK
+> C4 CFG BEGIN now
+< R4 ERR bad_args
+> C5 CFG OUT 6 off=H
+< R5 OK
+> C6 CFG END id=r1
+< R6 OK
+> C7 IO
+< R7 LEVEL 4 H
+< R7 LEVEL 6 H
+< R7 OK
+# A refused START sends no events.
+@edge 4 L 1100000
+> C8 START 1
+< R8 ERR bad_args
+@at 1200000
+> C9 START
+< R9 OK first=1
+< E1 IN 4 L 1100000
+> A1
+# A refused HELLO does not stop the events, as a valid one would.
+> C10 HELLO 2
+< R10 ERR unsupported proto=1.0
+@edge 4 H 1300000
+< E2 IN 4 H 1300000
+> A2
+# A refused OUT sets none of its pins.
+> C11 OUT 6=L
+< R11 OK
+> C12 OUT 6=H 4=H
+< R12 ERR not_configured
+> C13 OUT 6=H 6=L
+< R13 ERR bad_args
+@out 6 L
+> C14 IO 6
+< R14 ERR bad_args
+> C15 IO
+< R15 LEVEL 4 H
+< R15 LEVEL 6 L
+< R15 OK
+# Refused NAME and SET store nothing.
+> C16 NAME "Track" "2"
+< R16 ERR bad_args
+> C17 SET brightness=65
+< R17 ERR bad_args
+> C18 SET brightness=70 brightness=80
+< R18 ERR bad_args
+> C19 SETTINGS brightness label
+< R19 ERR bad_args
+> C20 SETTINGS
+< R20 SETTING brightness int min=0 max=100 step=10 unit=% value=60 label="LED brightness"
+< R20 OK
+# Refused RESTART, BYE, PING and CAPS: no restart, the connection stays
+# active and the configuration in force.
+> C21 RESTART now
+< R21 ERR bad_args
+> C22 BYE now
+< R22 ERR bad_args
+@out 6 L
+> C23 PING 1
+< R23 ERR bad_args
+> C24 CAPS io
+< R24 ERR bad_args
+> C25 HELLO 1
+< R25 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=r1 last=2 trial=0
+@out 6 L
+# A refused UPDATE BEGIN (busy, with a configuration in force) starts no
+# update.
+> C26 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+< R26 ERR busy
+> C27 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R27 ERR not_configured

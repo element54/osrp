@@ -1,0 +1,93 @@
+# A command that takes long (section 2): it sends WAIT within 1 s; while
+# it works, the device takes A lines at once and drops every C line but
+# HELLO unanswered; a HELLO it refuses is answered at once; a valid HELLO,
+# also on another connection, lets any command but an update run to its
+# end and take effect without the rest of its response, and is answered
+# then, with WAIT first when that is more than 1 s away; it calls off an
+# update under way, after the step that cannot be broken off (sections 4.1
+# and 8). Flash work of 1.5 s makes the commands long.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 update=4096/128
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 trial=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 debounce=0
+< R3 OK
+> C4 CFG END id=w1
+< R4 OK
+> C5 START
+< R5 OK first=1
+@edge 4 L 1100000
+< E1 IN 4 L 1100000
+@edge 4 H 1200000
+< E2 IN 4 H 1200000
+# Storing a name takes 1.5 s: WAIT first.
+@flash 1500000
+@at 2000000
+> C6 NAME "Long"
+< R6 WAIT
+@at 2100000
+> A2
+> C7 PING
+> C8 CFG BEGIN
+> C9 HELLO 2
+< R9 ERR unsupported proto=1.0
+# A valid HELLO 1.3 s before NAME is done: NAME runs to its end and takes
+# effect, but its OK is not sent; the HELLO gets WAIT at once and its OK
+# once NAME is done.
+@at 2200000
+> C10 HELLO 1
+< R10 WAIT
+@at 3499999
+@at 3500000
+< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Long" boot=5D21A7F0 cfg=w1 last=2 trial=0
+# A2 was taken while the device worked; PING and CFG BEGIN were dropped.
+> C11 START
+< R11 OK first=3
+> C12 CFG END id=w2
+< R12 ERR not_configured
+# A valid HELLO on another connection 0.9 s before NAME is done: NAME runs
+# to its end, and the HELLO is answered there; the serial link stays open
+# but is no longer active.
+@at 4000000
+> C13 NAME "Longer"
+< R13 WAIT
+@connect tcp b
+@at 4600000
+> C1 HELLO 1
+@at 5499999
+@at 5500000
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Longer" boot=5D21A7F0 cfg=w1 last=2 trial=0
+@use main
+> C14 PING
+# An update needs the serial link: a HELLO there takes over again, and
+# BYE ends the configuration. The erase for UPDATE BEGIN takes 1.5 s; a
+# valid HELLO calls the update off once that step is done; DATA then has
+# no update.
+> C15 HELLO 1
+< R15 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Longer" boot=5D21A7F0 cfg=w1 last=2 trial=0
+@closed b
+> C16 BYE
+< R16 OK
+> C17 HELLO 1
+< R17 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Longer" boot=5D21A7F0 cfg=none last=2 trial=0
+@at 6000000
+> C18 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+< R18 WAIT
+@at 6600000
+> C19 HELLO 1
+@at 7499999
+@at 7500000
+< R19 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Longer" boot=5D21A7F0 cfg=none last=2 trial=0
+> C20 UPDATE DATA 0 T1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiBPU1JQIHRlc3QgaW1hZ2UsIHZlcnNpb24gMC4yLjAuIE9TUlAgdGVzdCBpbWFnZSwgdmVyc2lvbiAwLjIuMC4gT1NSUCB0ZXN0IGltYWdlLCB2ZXJzaW9uIDAuMi4wLiA=
+< R20 ERR not_configured

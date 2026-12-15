@@ -1,43 +1,58 @@
-# Lines of the device's kinds from the host (section 2), e.g. a terminal
-# echoing what the device sent: dropped without an answer, though their
-# checksums are right, and they count for nothing, so they do not feed
-# the watchdog, which strikes two seconds after the last OUT.
-@for device
+# Lines that are not valid for their receiver are dropped (section 2): a
+# device drops lines of its own kinds (R, E, T) from the host, e.g. a
+# terminal echoing what the device sent, and a host drops C and A lines
+# from the device, plain text (a boot message), lines without a checksum
+# or with one in lower case, and lines over 255 bytes. Neither answers
+# them; a valid line after them is taken as usual.
+@for device host
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
 @pin 5 GPIO5 in,out,pullup,pulldown
 @pin 6 GPIO6 in,out,pullup,pulldown
 @pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @at 1000000
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
 > C2 CFG BEGIN
 < R2 OK
-> C3 CFG OUT 6 init=H safe=L
+> C3 CFG IN 4 debounce=0
 < R3 OK
-> C4 CFG END
-< R4 OK cfg=DC110F3E5D114937
-@out 6 L
-> C5 START from=1
-< R5 OK
-> C6 OUT 6=H
-< R6 OK
-@out 6 H
-@at 1500000
->! R6 OK *2956
->! T 1500000 *A8D7
->! E1 SAFE 1500000 watchdog *6898
->! L info "echo" *0712
-@at 2999999
-@out 6 H
-@at 3000000
-< E1 SAFE 3000000 watchdog
-@out 6 L
-> A1
-# A command still works as before.
-> C7 OUT 6=H
-< R7 OK
-@out 6 H
+> C4 CFG END id=e1
+< R4 OK
+> C5 START
+< R5 OK first=1
+# Echoed back to the device, with right checksums: dropped.
+>! R5 OK first=1 *C33E
+>! E1 IN 4 L 2000000 *7172
+>! T 1000000 0 *5746
+>! A1
+# Echoed back to the host, and a boot message: dropped.
+<! C5 START *06A2
+<! A1 *0580
+<! I (24) boot: ESP-IDF v5.3 2nd stage bootloader
+# E1, E2 and E3 reach the host spoilt: without a checksum, with one in
+# lower case, and with bytes added that make it 256 bytes long. E4 shows
+# the gap.
+@edge 4 L 2000000
+<- E1 IN 4 L 2000000
+<! E1 IN 4 L 2000000
+@edge 4 H 2100040
+<- E2 IN 4 H 2100040
+<! E2 IN 4 H 2100040 *8cb4
+@edge 4 L 2200000
+<- E3 IN 4 L 2200000
+<! E3 IN 4 L 2200000 x=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx *BF08
+@edge 4 H 2210000
+< E4 IN 4 H 2210000
+> C6 START
+< R6 OK first=1
+< E1 IN 4 L 2000000
+< E2 IN 4 H 2100040
+< E3 IN 4 L 2200000
+< E4 IN 4 H 2210000
+> A4
+@taken 1 2 3 4

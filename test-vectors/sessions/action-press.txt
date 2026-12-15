@@ -1,0 +1,54 @@
+# An action that is a press at a configured input (section 4.6), for a
+# firmware whose documented action is a press on its chaos button (pin 8
+# here). The action counts at the press; the change of pin 8 it makes is
+# buffered as IN before the configuration ends. The press and its release
+# are one action: the release switches nothing on, and, pin 8 being no
+# longer configured, gives no event. What a later press does is the
+# firmware's.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect tcp t
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 8 pull=up debounce=20000 chaos=L
+< R3 OK
+> C4 CFG OUT 6 off=H
+< R4 OK
+> C5 CFG OUT 7 off=H chaos=0
+< R5 OK
+> C6 CFG END id=p1
+< R6 OK
+> C7 START
+< R7 OK first=1
+> C8 OUT 6=L 7=L
+< R8 OK
+@out 6 L
+@out 7 L
+# The host's TCP connection is closed.
+@disconnect
+@at 2000000
+@act 8 L
+@at 2200000
+@out 6 H
+@out 7 H
+@act 8 H
+@at 9000000
+@out 6 H
+@out 7 H
+@connect tcp t2
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=1
+> C2 START
+< R2 OK first=1
+< E1 IN 8 L 2000000
+> A1

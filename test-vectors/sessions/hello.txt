@@ -1,95 +1,81 @@
-# HELLO (sections 3 and 4.1): a HELLO without resume= begins a session only
-# while the device has none; while it has one, such a HELLO is refused with
-# ERR held on every connection, the active one too, also while no
-# connection is active, and changes nothing. A HELLO is sent again only as
-# the same line right after the one before on the connection still active,
-# and is then answered as before; after another line, or a HELLO
-# elsewhere, it counts as new. BYE frees the device, and a new session
-# begins in the safe state.
+# HELLO (sections 2, 3 and 4.1): the response with its fields in their
+# order; a connection is active only from a valid HELLO on, and before it
+# nothing but HELLO is answered there; the same HELLO again is answered
+# again and changes nothing; a HELLO the device refuses (a major version
+# it does not speak, a malformed one) is answered at once, also on a
+# connection that is not active, and leaves the active connection as it
+# was.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
 @pin 5 GPIO5 in,out,pullup,pulldown
 @pin 6 GPIO6 in,out,pullup,pulldown
 @pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @at 1000000
 @power-on
 @connect
-> C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
-# The same line at once is sent again: the same session and conn.
-> C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
-> C2 CFG BEGIN
-< R2 OK
-> C3 CFG IN 4
-< R3 OK
-> C4 CFG OUT 6 init=H safe=L
-< R4 OK
-> C5 CFG WATCHDOG 3000
-< R5 OK
-> C6 CFG END
-< R6 OK cfg=942E027BD569D82E
+# The connection is not active yet: other lines are dropped unanswered.
+> C1 PING
+> C2 CAPS
+# A major version the device does not speak: refused, with its own
+# version.
+> C3 HELLO 2
+< R3 ERR unsupported proto=1.0
+> C4 HELLO 10
+< R4 ERR unsupported proto=1.0
+# Malformed: no major, a leading zero, not a number, two arguments.
+> C5 HELLO
+< R5 ERR bad_args
+> C6 HELLO 01
+< R6 ERR bad_args
+> C7 HELLO one
+< R7 ERR bad_args
+> C8 HELLO 1 1
+< R8 ERR bad_args
+# Refused HELLOs make no connection active.
+> C9 PING
+# A valid HELLO: the fields in the order of section 4.1; no name yet, no
+# configuration, no event. This device has no capability update, so no
+# trial.
+> C10 HELLO 1
+< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C11 PING
+< R11 OK 1000000
+> C12 CFG BEGIN
+< R12 OK
+> C13 CFG IN 4 pull=up debounce=500
+< R13 OK
+> C14 CFG OUT 6 off=H
+< R14 OK
+> C15 CFG END id=track2
+< R15 OK
+> C16 OUT 6=L
+< R16 OK
 @out 6 L
-> C7 START from=1
-< R7 LEVEL 4 H
-< R7 OK
-> C8 OUT 6=H
-< R8 OK
-@out 6 H
-# After another line, the same line counts as new: it is refused, and the
-# outputs stay as they are.
-> C1 HELLO 1
-< R1 ERR held
-@out 6 H
-# A refused HELLO is no HELLO to send again: refused once more.
-> C1 HELLO 1
-< R1 ERR held
-> C9 HELLO 1
-< R9 ERR held
-@out 6 H
-# A resume sent again at once is answered again.
-> C10 HELLO 1 resume=5E55000000000001
-< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=0 conn=2 session=5E55000000000002 safe=0
-@out 6 H
-> C10 HELLO 1 resume=5E55000000000001
-< R10 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=0 conn=2 session=5E55000000000002 safe=0
-# On another connection a HELLO is refused too; the host resumes there.
+@edge 4 L 1100000
+@at 1100500
+# The same HELLO again, also with a field it does not know: answered
+# again; the configuration and the outputs stay, and the event waits for
+# START.
+> C17 HELLO 1 colour=red
+< R17 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=track2 last=1
+@out 6 L
+# A refused HELLO on the active connection: it stays active.
+> C18 HELLO 2
+< R18 ERR unsupported proto=1.0
+> C19 PING
+< R19 OK 1100500
+# A HELLO is answered on every connection: refused on a second one, which
+# stays not active, while the first stays active.
 @connect tcp t
-> C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=2 safe=0 held=1
-> C2 HELLO 1
-< R2 ERR held
-> C3 HELLO 1 resume=5E55000000000002
-< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=0 conn=3 session=5E55000000000003 safe=0
-@out 6 H
-# After a HELLO on another connection, the same line counts as new: the
-# session it resumed has another id by now.
+> C1 HELLO 2
+< R1 ERR unsupported proto=1.0
+> C2 PING
 @use main
-> C10 HELLO 1 resume=5E55000000000001
-< R10 ERR no_session
-# t breaks: the session goes on, and a HELLO is still refused.
-@disconnect t
-@connect tcp u
-> C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 safe=0 held=1
-> C2 HELLO 1
-< R2 ERR held
-@out 6 H
-# BYE frees the device; the next HELLO begins a new session, in the safe
-# state, which BYE reported.
-> C3 HELLO 1 resume=5E55000000000003
-< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=0 conn=4 session=5E55000000000004 safe=0
-> C4 BYE
-< R4 OK
-@out 6 L
-> C5 INFO
-< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=4 safe=1 held=0
-> C6 HELLO 1
-< R6 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=942E027BD569D82E last=1 conn=5 session=5E55000000000005 safe=1
-> C7 START from=1
-< R7 LEVEL 4 H
-< R7 OK
-< E1 SAFE 1000000 bye
+> C20 START
+< R20 OK first=1
+< E1 IN 4 L 1100000
 > A1
+@out 6 L

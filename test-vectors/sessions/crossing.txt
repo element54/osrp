@@ -1,0 +1,48 @@
+# Lines between and before the lines of a response (sections 2 and 4.4):
+# ticks and events MAY come between the lines of a response. An event the
+# device sent before it read the host's START comes before the response,
+# and the gap it shows does not count: that START asks for it already.
+@for host
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CAPS
+< R2 CAP io
+< T 1000000 0
+< R2 OK
+> C3 CFG BEGIN
+< R3 OK
+> C4 CFG IN 4 debounce=0
+< R4 OK
+> C5 CFG END id=x1
+< R5 OK
+> C6 START
+< R6 OK first=1
+@edge 4 L 1100000
+< E1 IN 4 L 1100000
+> A1
+# E2 is lost: E3 shows the gap, and the host sends START again. E4 and a
+# tick come before the response: the gap they show does not count.
+@edge 4 H 1200000
+<- E2 IN 4 H 1200000
+@edge 4 L 1300000
+< E3 IN 4 L 1300000
+> C7 START
+@edge 4 H 1300100
+< E4 IN 4 H 1300100
+< T 1300100 4
+< R7 OK first=2
+< E2 IN 4 H 1200000
+< E3 IN 4 L 1300000
+< E4 IN 4 H 1300100
+> A4
+@taken 1 2 3 4

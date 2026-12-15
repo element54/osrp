@@ -1,79 +1,112 @@
-# Commands (sections 2, 4.1, 4.6, 4.7): INFO before HELLO, versions,
-# unknown commands, repetition, checksums, PING and TIME, BYE and a new
-# connection.
+# Commands (section 2): CAPS and PINS, PING, commands and words the
+# device does not know, commands of capabilities it does not have, quoted
+# fields, fields it ignores or refuses, arguments a command does not take,
+# lines it drops unanswered, and a command sent again, which it carries
+# out again. This device has the capability io only and cannot store a
+# name.
 @for device
-@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0 no-name
 @pin 4 GPIO4 in,out,pullup,pulldown
 @pin 5 GPIO5 in,out,pullup,pulldown
 @pin 6 GPIO6 in,out,pullup,pulldown
 @pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @at 1000000
 @power-on
 @connect
-# Typed by a person: lines without a checksum are taken, as long as the
-# host has sent none with one. INFO before any HELLO.
->! C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=0 safe=1 held=0
->! C2 HELLO 2
-< R2 ERR unsupported proto=1.0
->! C20 HELLO
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+# CAPS in the order of section 6, PINS every pin the device offers.
+> C2 CAPS
+< R2 CAP io
+< R2 OK
+> C3 PINS
+< R3 PIN 4 GPIO4 in,out,pullup,pulldown
+< R3 PIN 5 GPIO5 in,out,pullup,pulldown
+< R3 PIN 6 GPIO6 in,out,pullup,pulldown
+< R3 PIN 7 GPIO7 in,out,pullup,pulldown
+< R3 PIN 8 GPIO8 in,out,pullup,pulldown
+< R3 PIN 46 GPIO46 in
+< R3 OK
+# PING: the device clock when the device read the command (section 4.6).
+@at 1234567
+> C4 PING
+< R4 OK 1234567
+# Unknown commands: an unknown word, a known one in lower case or with
+# more to it, and CFG or UPDATE without a known word after it.
+> C5 FLY
+< R5 ERR unknown_command
+> C6 ping
+< R6 ERR unknown_command
+> C7 PING=1
+< R7 ERR unknown_command
+> C8 CFG
+< R8 ERR unknown_command
+> C9 CFG FOO
+< R9 ERR unknown_command
+> C10 UPDATE
+< R10 ERR unknown_command
+> C11 UPDATE FOO
+< R11 ERR unknown_command
+# Commands of capabilities the device does not have (section 6), and NAME
+# on a device that cannot store a name (section 4.1).
+> C12 SETTINGS
+< R12 ERR unsupported
+> C13 SET brightness=80
+< R13 ERR unsupported
+> C14 UPDATE BEGIN size=300 sha256=00B8E9EBB25905A34F5EE6C2658750E4C7B59B7B2CEA7DB452B8C3D044843F96
+< R14 ERR unsupported
+> C15 UPDATE APPLY
+< R15 ERR unsupported
+> C16 NAME "Basement"
+< R16 ERR unsupported
+# Unknown key=value fields after the arguments are ignored, also twice
+# over; a field a command knows, given twice, is refused.
+> C17 PING colour=red
+< R17 OK 1234567
+> C18 PING colour=red colour=blue
+< R18 OK 1234567
+> C19 CFG BEGIN
+< R19 OK
+> C20 CFG END id=a id=b
 < R20 ERR bad_args
-> C3 HELLO 1
-< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
-> C4 FLY
-< R4 ERR unknown_command
-> C5 PING
-< R5 OK 1000000
-> C6 TIME
-< R6 OK 1000000
-# The same number again is answered again. TIME changes nothing, so the
-# device may make its answer afresh; the clock has not moved, so both
-# read the same.
-> C6 TIME
-< R6 OK 1000000
-@at 1000500
-# A wrong checksum is dropped; after lines with a checksum, a line
-# without one is dropped too.
->! C7 PING *0000
->! C7 PING
+# An argument a command does not take. A quoted string alone is an
+# argument, also with an = in it.
+> C21 PING 5
+< R21 ERR bad_args
+> C22 PING "colour=red"
+< R22 ERR bad_args
+> C23 CAPS all
+< R23 ERR bad_args
+> C24 PINS 4
+< R24 ERR bad_args
+# A quoted string reads as its content wherever a field stands.
+> C25 CFG "BEGIN"
+< R25 OK
+> C26 CFG IN "4" pull="up"
+< R26 OK
+> C27 CFG END id="t1"
+< R27 OK
+> C28 HELLO "1"
+< R28 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=t1 last=0
+# Lines dropped unanswered (section 2): without a checksum, with a wrong
+# one, one in lower case, one of three digits, a line of 256 bytes. A line
+# of 255 bytes is answered.
+>! C28 PING
+>! C28 PING *0000
+>! C28 PING *fc68
+>! C28 PING *FC6
+>! C28 PING colour=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx *1667
+> C29 PING colour=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+< R29 OK 1234567
+# A command sent again is carried out again: the device keeps no
+# responses (section 2). It does not check the number either.
+> C30 CFG BEGIN
+< R30 OK
+> C31 CFG END id=t2
+< R31 OK
+> C31 CFG END id=t2
+< R31 ERR not_configured
 > C7 PING
-< R7 OK 1000500
-# Unknown fields are ignored.
-> C8 PING colour=red
-< R8 OK 1000500
-# Names are stored, so they need the capability persist.
-> C9 NAME "Basement"
-< R9 ERR unsupported
-> C10 BYE
-< R10 OK
-@disconnect
-@connect
-# After BYE the connection is not active: only HELLO and INFO are
-# answered. HELLO, also without a checksum, begins it afresh, with no last
-# command and lines without a checksum taken again.
-> C11 TIME
->! C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=2 session=5E55000000000002 safe=1
->! C10 TIME
-< R10 OK 1000500
-# A HELLO with a checksum, here a resume, makes it required at once; INFO
-# is answered without one all the same.
-> C12 HELLO 1 resume=5E55000000000002
-< R12 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=3 session=5E55000000000003 safe=1
->! C13 PING
->! C14 INFO
-< R14 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 safe=1 held=1
-# Each connection has its own: on a new TCP connection lines without a
-# checksum are taken until it sends one. A HELLO that would begin a second
-# session is refused; the host resumes its own.
-@connect tcp t
->! C1 INFO
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 conn=3 safe=1 held=1
->! C2 PING
->! C3 HELLO 1
-< R3 ERR held
->! C4 HELLO 1 resume=5E55000000000003
-< R4 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=4 session=5E55000000000004 safe=1
->! C5 PING
-< R5 OK 1000500
+< R7 OK 1234567

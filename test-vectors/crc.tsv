@@ -1,10 +1,14 @@
-# CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflection, no final XOR).
-# Columns: checksum (4 upper-case hex digits), TAB, the text it covers (may be empty).
+# CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflection, no final XOR; section 2).
+# Columns: checksum (4 upper-case hex digits), TAB, the text it covers (may be empty;
+# UTF-8 where it has quoted text).
 29B1	123456789
 FFFF	
 B915	A
 8B10	C1 HELLO 1
 4D7A	E12 IN 4 L 18350211
-B8FA	L warn "Buffer 80 % full"
-C9D5	T 18446744073709551615
-23CB	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0 conn=1 session=8C04E2F7A1B35D96 safe=1
+77DF	A19
+C1A0	T 18446744073709551615 4294967295
+E770	E41 KEPT 63000000
+AEEA	R7 ERR unsupported proto=1.0
+85EF	R1 OK proto=1.0 fw=0.1.0 board=esp32-s3 uid=3A6B0E52C891 name="" boot=9E04C3B7 cfg=none last=0
+7606	R1 OK proto=1.0 fw=0.2.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Bahn im Kéller" boot=2B7E1516 cfg=club2 last=40 trial=1

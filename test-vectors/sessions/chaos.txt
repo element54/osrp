@@ -1,0 +1,146 @@
+# Chaos inputs (sections 4.3 and 4.5): a chaos input fires when its
+# reported level changes to its chaos level and at once switches every
+# configured output but those with chaos=0 to off; while it stands at that
+# level, an OUT that would drive one of them away from off is refused with
+# chaos and changes nothing; once no chaos input stands at its level, only
+# OUT switches them on again. A chaos input already at its level when a
+# configuration comes into force switches them off then. A button (pin
+# 8) and a switch (pin 46).
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 8 pull=up debounce=20000 chaos=L
+< R3 OK
+> C4 CFG IN 46
+< R4 OK
+> C5 CFG OUT 6 off=H
+< R5 OK
+> C6 CFG OUT 7 off=H
+< R6 OK
+> C7 CFG OUT 5 off=L chaos=0
+< R7 OK
+> C8 CFG END id=c1
+< R8 OK
+> C9 START
+< R9 OK first=1
+> C10 OUT 6=L 7=L 5=H
+< R10 OK
+@out 6 L
+@out 7 L
+@out 5 H
+# The button is pressed. Debounced, it fires: the relays go off, the lamp
+# with chaos=0 stays on.
+@edge 8 L 2000000
+@at 2019999
+@out 6 L
+@at 2020000
+< E1 IN 8 L 2000000
+@out 6 H
+@out 7 H
+@out 5 H
+> A1
+# While it is held: away from off is refused, also when one output of
+# the command could be set; to off and outputs with chaos=0 are not.
+> C11 OUT 6=L
+< R11 ERR chaos
+> C12 OUT 5=L 7=L
+< R12 ERR chaos
+@out 5 H
+> C13 OUT 6=H 5=L
+< R13 OK
+@out 5 L
+# The order of the codes: not_configured before chaos.
+> C14 OUT 6=L 4=L
+< R14 ERR not_configured
+# Released: the outputs stay off until OUT switches them on.
+@edge 8 H 2100000
+@at 2120000
+< E2 IN 8 H 2100000
+> A2
+@out 6 H
+@out 7 H
+> C15 OUT 6=L 7=L
+< R15 OK
+@out 6 L
+@out 7 L
+# A switch at pin 46, not yet a chaos input, is switched on (L).
+@edge 46 L 2200000
+< E3 IN 46 L 2200000
+> A3
+# A configuration makes it a chaos input. It starts at the level it
+# reads, L, with no IN event, and stands at its chaos level, so the
+# outputs go off as the configuration comes into force.
+> C16 CFG BEGIN
+< R16 OK
+> C17 CFG IN 8 pull=up debounce=20000 chaos=L
+< R17 OK
+> C18 CFG IN 46 chaos=L
+< R18 OK
+> C19 CFG OUT 6 off=H
+< R19 OK
+> C20 CFG OUT 7 off=H
+< R20 OK
+> C21 CFG OUT 5 off=L chaos=0
+< R21 OK
+> C22 CFG END id=c2
+< R22 OK
+@out 6 H
+@out 7 H
+> C23 OUT 6=L
+< R23 ERR chaos
+# Two chaos inputs: the button is pressed while the switch holds, and
+# released again; the switch still holds the outputs off.
+@edge 8 L 2240000
+@at 2260000
+< E4 IN 8 L 2240000
+> A4
+@edge 8 H 2270000
+@at 2290000
+< E5 IN 8 H 2270000
+> A5
+> C24 OUT 6=L
+< R24 ERR chaos
+# Another configuration while the switch holds: the switch keeps its
+# level and still holds the outputs off, also the new output 4, which
+# starts at off.
+> C25 CFG BEGIN
+< R25 OK
+> C26 CFG IN 46 chaos=L
+< R26 OK
+> C27 CFG OUT 6 off=H
+< R27 OK
+> C28 CFG OUT 4 off=L
+< R28 OK
+> C29 CFG END id=c3
+< R29 OK
+@out 4 L
+@out 6 H
+> C30 OUT 4=H
+< R30 ERR chaos
+> C31 IO
+< R31 LEVEL 4 L
+< R31 LEVEL 6 H
+< R31 LEVEL 46 L
+< R31 OK
+# Switched off: OUT switches them on again.
+@edge 46 H 2300000
+< E6 IN 46 H 2300000
+> A6
+@out 4 L
+@out 6 H
+> C32 OUT 4=H 6=L
+< R32 OK
+@out 4 H
+@out 6 L

@@ -1,0 +1,89 @@
+# A connection that breaks without the device noticing (section 4.6) has
+# not ended: it stays active, and what the device sends on it is lost.
+# Acting at the device then does not end host operation, while a chaos
+# input still switches the outputs off, and they stay off until a host
+# switches them on with OUT. A HELLO on a new connection takes over and
+# finds everything as it was. Once the device notices the end, an action
+# ends host operation.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect tcp t
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG IN 4 debounce=0
+< R3 OK
+> C4 CFG IN 8 pull=up debounce=20000 chaos=L
+< R4 OK
+> C5 CFG OUT 6 off=H
+< R5 OK
+> C6 CFG END id=h1
+< R6 OK
+> C7 START
+< R7 OK first=1
+> C8 OUT 6=L
+< R8 OK
+@out 6 L
+# The Wi-Fi breaks; the TCP connection is half-open.
+@vanish
+@edge 4 L 1100000
+<- E1 IN 4 L 1100000
+@act
+@out 6 L
+@edge 8 L 1200000
+@at 1220000
+<- E2 IN 8 L 1200000
+@out 6 H
+@edge 8 H 1300000
+@at 1320000
+<- E3 IN 8 H 1300000
+@at 30000000
+@out 6 H
+# The host gets through on a new connection: the old one is closed.
+@connect tcp t2
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=h1 last=3
+@closed t
+> C2 START
+< R2 OK first=1
+< E1 IN 4 L 1100000
+< E2 IN 8 L 1200000
+< E3 IN 8 H 1300000
+> A3
+> C3 IO
+< R3 LEVEL 4 L
+< R3 LEVEL 6 H
+< R3 LEVEL 8 H
+< R3 OK
+# Over USB a host that crashed leaves the serial link open: the device
+# cannot tell, and the link stays active.
+@connect serial s
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=h1 last=3
+@closed t2
+> C2 OUT 6=L
+< R2 OK
+@out 6 L
+@vanish
+@act
+@out 6 L
+# A new host opens the port again: the same link.
+@connect serial s
+> C3 HELLO 1
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=h1 last=3
+@out 6 L
+# The cable is pulled, which the device notices; now an action ends
+# host operation and switches the outputs off.
+@disconnect
+@out 6 L
+@act
+@out 6 H

@@ -1,98 +1,83 @@
-# OUT, RELEASE and IO (section 4.5): what they refuse, in which order, and
-# that a refused OUT changes nothing.
+# OUT and IO (section 4.5): OUT sets one or more configured outputs at
+# once and answers the first that applies of bad_args, no_such_pin and
+# not_configured; a refused OUT changes nothing, also for the pins it
+# names rightly. IO gives the level of every configured pin by ascending
+# pin number, and just OK without a configuration.
 @for device
 @device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
 @pin 4 GPIO4 in,out,pullup,pulldown
 @pin 5 GPIO5 in,out,pullup,pulldown
 @pin 6 GPIO6 in,out,pullup,pulldown
 @pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
 @pin 46 GPIO46 in
 @at 1000000
 @power-on
 @connect
 > C1 HELLO 1
-< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
 # Without a configuration.
 > C2 IO
 < R2 OK
-> C3 OUT 6=H
+> C3 OUT 6=L
 < R3 ERR not_configured
 > C4 CFG BEGIN
 < R4 OK
-> C5 CFG IN 4
+> C5 CFG OUT 7 off=H
 < R5 OK
-> C6 CFG OUT 6 init=H safe=L
+> C6 CFG IN 4 pull=up
 < R6 OK
-> C7 CFG WATCHDOG 3000
+> C7 CFG OUT 6 off=H
 < R7 OK
-> C8 CFG END
-< R8 OK cfg=942E027BD569D82E
-@out 6 L
+> C8 CFG END id=o
+< R8 OK
+@out 6 H
+@out 7 H
+# bad_args: no pin, a field that is not <pin>=H|L, a pin twice, a pin
+# number of another form or out of 1-128; it comes before the pin the
+# device does not have.
 > C9 OUT
 < R9 ERR bad_args
 > C10 OUT 6=X
 < R10 ERR bad_args
-> C11 OUT 6=L 6=H
+> C11 OUT 6
 < R11 ERR bad_args
-> C12 OUT 06=L
+> C12 OUT 6=L 6=H
 < R12 ERR bad_args
-> C13 OUT 129=H
+> C13 OUT 06=L
 < R13 ERR bad_args
-> C14 OUT 9=H
-< R14 ERR no_such_pin
-> C15 OUT 9=H 6=X
+> C14 OUT 129=L
+< R14 ERR bad_args
+> C15 OUT 9=L 6=X
 < R15 ERR bad_args
-> C16 OUT 4=H
-< R16 ERR not_configured
-> C17 OUT 6=L 7=H
+# no_such_pin before not_configured.
+> C16 OUT 9=L 4=L
+< R16 ERR no_such_pin
+# not_configured: an input, a pin the configuration leaves out. Pin 6,
+# named rightly, does not change.
+> C17 OUT 6=L 4=L
 < R17 ERR not_configured
+> C18 OUT 6=L 5=L
+< R18 ERR not_configured
+@out 6 H
+# Several outputs at once, in any order.
+> C19 OUT 7=L 6=L
+< R19 OK
 @out 6 L
-> C18 RELEASE
-< R18 ERR bad_args
-> C19 RELEASE 9
-< R19 ERR no_such_pin
-> C20 RELEASE 4
-< R20 ERR not_configured
-> C21 RELEASE 6
+@out 7 L
+> C20 IO
+< R20 LEVEL 4 H
+< R20 LEVEL 6 L
+< R20 LEVEL 7 L
+< R20 OK
+# An input's level in IO is its reported, debounced one.
+> C21 OUT 6=H
 < R21 OK
+@out 6 H
+@out 7 L
+@edge 4 L 1100000
 > C22 IO
-< R22 LEVEL 4 H
-< R22 LEVEL 6 L
+< R22 LEVEL 4 L
+< R22 LEVEL 6 H
+< R22 LEVEL 7 L
 < R22 OK
-> C23 OUT 6=H
-< R23 OK
-@out 6 H
-> C24 OUT 6=L
-< R24 OK
-@out 6 L
-# The same configuration again keeps the output where it is, not at its
-# init H; a new output starts at its init.
-> C25 CFG BEGIN
-< R25 OK
-> C26 CFG IN 4
-< R26 OK
-> C27 CFG OUT 6 init=H safe=L
-< R27 OK
-> C28 CFG OUT 7 init=H safe=L
-< R28 OK
-> C29 CFG WATCHDOG 3000
-< R29 OK
-> C30 CFG END
-< R30 OK cfg=FB3873FE09B7AD72
-@out 6 L
-@out 7 H
-# An output whose safe level changes counts as new: it starts at its init.
-> C31 CFG BEGIN
-< R31 OK
-> C32 CFG IN 4
-< R32 OK
-> C33 CFG OUT 6 init=H safe=H
-< R33 OK
-> C34 CFG OUT 7 init=H safe=L
-< R34 OK
-> C35 CFG WATCHDOG 3000
-< R35 OK
-> C36 CFG END
-< R36 OK cfg=5157F27898E18B72
-@out 6 H
-@out 7 H

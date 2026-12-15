@@ -1,0 +1,64 @@
+# NAME (section 4.1): a quoted string or a token, at most 32 bytes of
+# UTF-8 without " and \, "" for none; every field after NAME is an
+# argument. HELLO reports the name, and the device stores it, so it stays
+# across a restart. A refused NAME changes nothing.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 8 GPIO8 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C2 NAME "Basement"
+< R2 OK
+> C3 HELLO 1
+< R3 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement" boot=5D21A7F0 cfg=none last=0
+# A token is a name too, also one that looks like key=value.
+> C4 NAME Track_2
+< R4 OK
+> C5 HELLO 1
+< R5 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name=Track_2 boot=5D21A7F0 cfg=none last=0
+> C6 NAME name=Kitchen
+< R6 OK
+> C7 HELLO 1
+< R7 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="name=Kitchen" boot=5D21A7F0 cfg=none last=0
+# Bytes count, not characters: with its é this name is 33 bytes long,
+# one more than a name may have; without the last letter it fits.
+> C8 NAME "Bahn im Kéller unter der Garagen"
+< R8 ERR too_long
+> C9 NAME "Bahn im Kéller unter der Garage"
+< R9 OK
+# Refused: a quote or a backslash in it, no name, two arguments.
+> C10 NAME "Track \"2\""
+< R10 ERR bad_args
+> C11 NAME "C:\\track"
+< R11 ERR bad_args
+> C12 NAME
+< R12 ERR bad_args
+> C13 NAME Track 2
+< R13 ERR bad_args
+# Where a name is both too long and has a quote, bad_args comes first.
+> C14 NAME "Track \"2\" in the basement under the garage"
+< R14 ERR bad_args
+> C15 HELLO 1
+< R15 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Bahn im Kéller unter der Garage" boot=5D21A7F0 cfg=none last=0
+# "" for none.
+> C16 NAME ""
+< R16 OK
+> C17 HELLO 1
+< R17 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="" boot=5D21A7F0 cfg=none last=0
+> C18 NAME "Basement"
+< R18 OK
+# The name is stored: after the power fails, the device still has it.
+@disconnect
+@restart boot=0C0FFEE0
+@at 1000000
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name="Basement" boot=0C0FFEE0 cfg=none last=0
