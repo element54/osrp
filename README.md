@@ -152,10 +152,11 @@ lines of a response.
 line or the final response) within 1 s of reading a command; the rest of a
 long response may take longer, without 3 s between its lines unless it
 began with `WAIT`. If it needs longer for the first line, it first sends
-the data line `R<n> WAIT`, as soon as it knows. After `WAIT` a host waits
-for the final response as long as the connection holds (section 4.6).
-Without `WAIT`, a host counts a response as lost when no line of it has
-come for 3 s, counted from sending the command, then from its last line.
+the data line `R<n> WAIT`, as soon as it knows; this holds for a `HELLO`
+that waits for a command to end, too. After `WAIT` a host waits for the
+final response as long as the connection holds (section 4.6). Without
+`WAIT`, a host counts a response as lost when no line of it has come for
+3 s, counted from sending the command, then from its last line.
 
 **Lost responses.** The device keeps no responses: a command sent again
 is carried out again. So a host MUST NOT send a command again on its own;
@@ -851,13 +852,14 @@ device *keeps* it; `trial` in `HELLO` (section 4.1) says which:
   until the device keeps it. Until then every restart, whatever its cause
   (power, `RESTART`, a crash), starts the firmware before it again: a new
   `boot` and the `fw` before.
-- The device keeps the firmware at the first valid line from the host
-  that comes 60 s or more after a valid `HELLO`, on the connection of
-  that `HELLO`, which has stayed active since: as it reads that line,
-  before carrying it out, whatever it answers. It then buffers the event
+- The device keeps the firmware at the first valid line from the host that
+  comes 60 s or more after a valid `HELLO`, on the connection of that
+  `HELLO`, which has stayed active since: as it reads that line, before
+  carrying it out, whatever it answers. It then buffers the event
   `KEPT <time>` (section 4.4). Its own rule MAY keep it sooner, but only
-  after a valid `HELLO`. A device that cannot run a firmware on trial
-  keeps it at once, reports `trial=0` and sends no `KEPT`.
+  after a valid `HELLO`, and then buffers `KEPT` as well. A device that
+  cannot run a firmware on trial keeps it at once, reports `trial=0` and
+  sends no `KEPT`.
 - `trial=0` once the device has kept it, until the next `UPDATE APPLY`; and
   always for a firmware that was not applied so.
 - While `trial=1`, a device refuses `UPDATE BEGIN` with `ERR busy`, since
