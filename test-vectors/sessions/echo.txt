@@ -1,0 +1,43 @@
+# Lines of the device's kinds from the host (section 2), e.g. a terminal
+# echoing what the device sent: dropped without an answer, though their
+# checksums are right, and they count for nothing, so they do not feed
+# the watchdog, which strikes two seconds after the last OUT.
+@for device
+@device fw=0.1.0 board=test uid=7C1F0A93D2E4 boot=5D21A7F0
+@pin 4 GPIO4 in,out,pullup,pulldown
+@pin 5 GPIO5 in,out,pullup,pulldown
+@pin 6 GPIO6 in,out,pullup,pulldown
+@pin 7 GPIO7 in,out,pullup,pulldown
+@pin 46 GPIO46 in
+@at 1000000
+@power-on
+@connect
+> C1 HELLO 1
+< R1 OK proto=1.0 fw=0.1.0 board=test uid=7C1F0A93D2E4 name= boot=5D21A7F0 cfg=none last=0 conn=1 session=5E55000000000001 safe=1
+> C2 CFG BEGIN
+< R2 OK
+> C3 CFG OUT 6 init=H safe=L
+< R3 OK
+> C4 CFG END
+< R4 OK cfg=DC110F3E5D114937
+@out 6 L
+> C5 START from=1
+< R5 OK
+> C6 OUT 6=H
+< R6 OK
+@out 6 H
+@at 1500000
+>! R6 OK *2956
+>! T 1500000 *A8D7
+>! E1 SAFE 1500000 watchdog *6898
+>! L info "echo" *0712
+@at 2999999
+@out 6 H
+@at 3000000
+< E1 SAFE 3000000 watchdog
+@out 6 L
+> A1
+# A command still works as before.
+> C7 OUT 6=H
+< R7 OK
+@out 6 H
