@@ -97,16 +97,20 @@ MUST be dropped.
   is the host's configuration.
 - A *valid line* is one the receiver can read (section 2: length, fields,
   checksum where it is required) on the active connection, whatever the
-  answer: carried out, refused or a command sent again. A *line that
-  counts* is a valid line from the host other than `INFO` and a `HELLO`
-  the device does not answer `OK`; a valid `HELLO` counts as a line on the
-  connection it makes active. Only lines that count feed the watchdog
-  (section 4.6), keep the session from expiring and change what a resume
-  keeps (section 4.1). `INFO` and a refused `HELLO`, which any program on
-  the same serial link may send, count for nothing but their answer, so
-  they can keep neither the track powered nor a session alive. Other lines
-  are dropped and count for nothing. (A *valid `HELLO`* is one the device
-  answers `OK`, on any connection.)
+  answer: carried out, refused or a command sent again. From the host only
+  `C`, `A` and `N` lines are valid: a device drops a line of its own kinds
+  (`R`, `E`, `T`, `L`) from the host without an answer, e.g. a terminal
+  echoing what the device sent. Likewise a host drops `C`, `A` and `N`
+  lines from the device. A *line that counts* is a valid line from the
+  host other than `INFO` and a `HELLO` the device does not answer `OK`; a
+  valid `HELLO` counts as a line on the connection it makes active. Only
+  lines that count feed the watchdog (section 4.6), keep the session from
+  expiring and change what a resume keeps (section 4.1). `INFO` and a
+  refused `HELLO`, which any program on the same serial link may send,
+  count for nothing but their answer, so they can keep neither the track
+  powered nor a session alive. Other lines, also those of a device's kind
+  from the host, are dropped and count for nothing. (A *valid `HELLO`* is
+  one the device answers `OK`, on any connection.)
 - *Numbers* are decimal without leading zeros (and without `+`, or `-` but
   where a value can be negative, never `-0`). A pin number outside 1–128
   is `bad_args`; one the device does not have, `no_such_pin`.
@@ -127,8 +131,9 @@ does not know, pin capabilities it does not know and lines it cannot read.
 Within one major version, minor versions only add.
 
 **Repetition.** A host sends a command only after the final response to the
-one before (`UPDATE DATA` excepted, section 8); `T`, `L` and `E` lines may
-come between the lines of a response. While a host waits for the final
+one before (`UPDATE DATA`, and commands while `UPDATE END` or `APPLY`
+checks the image, excepted, section 8); `T`, `L` and `E` lines may come
+between the lines of a response. While a host waits for the final
 response to a command, it MAY send the command again with the same number
 (e.g. to send a line every second, section 4.6), and SHOULD do so once 1 s
 has passed since the last line it got for the command, or since sending it.
@@ -153,10 +158,12 @@ causes (e.g. the `LINK released` events of `RELEASE`).
 `unknown_command`, `unsupported` (a capability missing, or in `HELLO` a
 major version the device does not speak), `no_such_pin`, `pin_cannot` (the
 pin cannot do that), `pin_in_use`, `not_configured`, `busy` (not now, e.g.
-`AUTH` right after a failed proof, section 7.1), `too_long`, `storage`,
-`update_failed`, `no_such_setting`, `no_session` (section 4.1), `held`
-(a session exists, section 4.1), `insecure_link` (not on this transport,
-sections 7.2 and 7.3), `internal`.
+`AUTH` right after a failed proof, section 7.1, or `UPDATE` while an image
+is checked, section 8), `too_long` (over a limit: a name, a value, an
+image, the links of a configuration), `storage`, `update_failed`,
+`no_such_setting`, `no_session` (section 4.1), `held` (a session exists,
+section 4.1), `insecure_link` (not on this transport, sections 7.2 and
+7.3), `internal`.
 Where more than one applies and this specification gives no order, the
 device answers the first of: `unknown_command`, `unsupported`,
 `not_configured` (a command out of its order), `bad_args` (also for a
@@ -451,9 +458,10 @@ wrong, the configuration before stays in force:
 - Each configuration line (`CFG IN`, `OUT`, `LINK`, `WATCHDOG`, and
   `SENSOR`, preliminary, section 5) is answered at once, `OK` or `ERR` with
   what is wrong with that line alone (`bad_args`, also for a field the line
-  does not define or a field given twice; `no_such_pin`, `pin_cannot`). A
-  refused line spoils the collection: `CFG END` then answers `ERR` with the
-  code of the first refused line.
+  does not define or a field given twice; `no_such_pin`, `pin_cannot`), or
+  `too_long` for a link beyond the device's limit (below). A refused line
+  spoils the collection: `CFG END` then answers `ERR` with the code of the
+  first refused line.
 - `CFG END` checks the lines together: a pin used as input and as output,
   or by two sensors, or by a sensor and as input or output, is
   `pin_in_use`; a link to a pin not configured as input or output is
@@ -495,7 +503,10 @@ R9 OK cfg=024A23FEB0AF9C01
 - `CFG LINK <input> <output> when=H|L set=H|L [mode=latch|follow]`: links a
   configured input to a configured output in the device (section 4.5); `set`
   is the output's `safe` level. Default `mode=latch`. An input may be linked
-  to several outputs.
+  to several outputs. Each `CFG LINK` adds a link. A device MUST take at
+  least 64 links in one configuration and MAY take more; a `CFG LINK`
+  beyond its limit is `too_long`. (Inputs and outputs need no such limit:
+  a later line for the same pin replaces an earlier one.)
 - `CFG WATCHDOG <ms>`: how long without a line that counts (section 2)
   before the safe state (section 4.6): from 1500 to 60000, so that it
   strikes no later than the session expires (section 4.1). Default 2000.
@@ -1232,6 +1243,16 @@ R31 OK proto=1.0 fw=0.2.0 board=esp32-s3 uid=7C1F0A93D2E4 name="Basement" boot=A
   only the image that `BEGIN` proved can be applied.
 - `DATA`, `END` and `APPLY` without an update under way, and `APPLY`
   before `END` answered `OK`, are `not_configured`.
+- `END` and `APPLY` answer only once their check of the image is done,
+  which may take a while. Meanwhile the device MUST answer every other
+  command as usual, so outputs, the watchdog, events and the session go
+  on, and a host MAY send such commands (e.g. `PING`, `OUT`) without
+  waiting: their responses may come before the one to `END` or `APPLY`,
+  which is then the last command (section 2) once sent. A further
+  `UPDATE BEGIN`, `DATA`, `END` or `APPLY` with a new number is `busy`,
+  whatever its fields; the same number again is dropped (section 2).
+  Whatever drops an update under way (above) drops it during the check
+  too, and `END` or `APPLY` then gets no response.
 
 **Trial.** A firmware that `UPDATE APPLY` started runs on trial until the
 device *keeps* it; `trial` in `HELLO` and `INFO` (section 4.1) says which:
