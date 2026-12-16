@@ -1,6 +1,6 @@
 # OSRP test vectors
 
-Dedicated to the public domain under [CC0 1.0](LICENSE).
+Licensed under the [MIT License](../LICENSE), as the specification.
 
 Both ends of OSRP test against these files, so that hosts and devices
 written in different languages agree. The [specification](../README.md)

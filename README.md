@@ -1,9 +1,8 @@
 # OSRP: Open Slot Racing Protocol
 
-Version 1.0, draft. This specification is licensed under
-[CC BY 4.0](LICENSE); the [test vectors](test-vectors/) are dedicated to the
-public domain under CC0 1.0, so that anyone may build devices and hosts that
-speak OSRP.
+Version 1.0, draft. This specification and its [test vectors](test-vectors/)
+are licensed under the [MIT License](LICENSE), so that anyone may build devices
+and hosts that speak OSRP.
 
 OSRP is how a race management host (such as SlotPilot) talks to a track
 controller ("device") whose firmware is open: an Arduino, an ESP32, an
